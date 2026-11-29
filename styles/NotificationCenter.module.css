@@ -577,7 +577,7 @@
 
 /* Animation d'entrée du badge */
 .badge {
-  animation: badgeAppear 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  animation: badgeAppear 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes badgeAppear {

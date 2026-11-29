@@ -249,7 +249,7 @@
 
 .commentsSection {
   background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-  border-top: 3px solid rgba(255, 107, 53, 0.2);
+  border-top: 1px solid rgba(255, 107, 53, 0.2);
   border-radius: 0 0 20px 20px;
   overflow: hidden;
   position: relative;
@@ -262,6 +262,8 @@
   background: linear-gradient(90deg, #ff6b35, #f97316, #3b82f6);
   background-size: 200% 100%;
   animation: gradientFlow 3s ease-in-out infinite;
+  /* Bande décorative retirée (audit) */
+  display: none;
 }
 
 @keyframes gradientFlow {
@@ -322,6 +324,8 @@
   background: linear-gradient(180deg, #ff6b35, #f97316);
   opacity: 0;
   transition: opacity 0.3s ease;
+  /* Bande décorative retirée (audit) */
+  display: none;
 }
 
 .comment:hover::before {

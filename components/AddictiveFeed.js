@@ -642,8 +642,7 @@ export default function AddictiveFeed({ initialRecipes = [], initialEngagement =
       }}>
         <div style={{
           fontSize: '2.2rem',
-          marginBottom: 16,
-          animation: 'cocoBounce 1.5s infinite'
+          marginBottom: 16
         }}>
           🥥
         </div>

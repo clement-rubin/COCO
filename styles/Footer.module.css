@@ -35,7 +35,7 @@
 }
 
 .logoText {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-display), sans-serif;
   font-size: 1.3rem;
   font-weight: 700;
   color: var(--text-primary);

@@ -75,12 +75,9 @@
   font-size: 4.5rem;
   margin-bottom: 1.5rem;
   animation: float 3s ease-in-out infinite;
-  background: linear-gradient(135deg, #ff6b35, #f97316, #ea580c);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
   filter: drop-shadow(0 4px 12px rgba(255, 107, 53, 0.3));
   display: block;
+  color: var(--brand-ink);
 }
 
 @keyframes float {

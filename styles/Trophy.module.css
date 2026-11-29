@@ -24,9 +24,7 @@
   font-weight: 800;
   color: #1f2937;
   margin: 0 0 1.5rem 0;
-  background: linear-gradient(135deg, #f59e0b, #d97706);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: #b45309;
 }
 
 .trophyStats {
@@ -180,7 +178,7 @@
 .trophyPoints {
   font-size: 1rem;
   font-weight: 600;
-  color: #f59e0b;
+  color: #b45309;
   margin-bottom: 0.5rem;
 }
 
@@ -285,7 +283,7 @@
   border-radius: 20px;
   box-shadow: 0 10px 30px rgba(16, 185, 129, 0.4);
   z-index: 1000;
-  animation: trophySlideIn 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  animation: trophySlideIn 0.5s cubic-bezier(0.22, 1, 0.36, 1);
   max-width: 350px;
   backdrop-filter: blur(10px);
   border: 2px solid rgba(255, 255, 255, 0.2);
@@ -319,7 +317,6 @@
 
 .notificationIcon {
   font-size: 2rem;
-  animation: bounce 0.6s ease-in-out infinite alternate;
 }
 
 .notificationTitle {
@@ -438,6 +435,8 @@
   background: linear-gradient(90deg, #10b981, #059669);
   border-radius: 16px 16px 0 0;
   animation: readyPulse 2s ease-in-out infinite;
+  /* Bande décorative retirée (audit) */
+  display: none;
 }
 
 .progressCard.readyToUnlock::after {
@@ -491,7 +490,7 @@
   border-radius: 20px;
   box-shadow: 0 10px 30px rgba(16, 185, 129, 0.4);
   z-index: 1000;
-  animation: unlockSlideIn 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  animation: unlockSlideIn 0.6s cubic-bezier(0.22, 1, 0.36, 1);
   max-width: 350px;
   backdrop-filter: blur(10px);
   border: 2px solid rgba(255, 255, 255, 0.2);

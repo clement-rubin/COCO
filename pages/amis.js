@@ -6,6 +6,10 @@ import { supabase } from '../lib/supabase'
 import { logError, logInfo } from '../utils/logger'
 import { getFriendshipStats, removeFriend } from '../utils/profileUtils'
 import styles from '../styles/FriendsPage.module.css'
+import { Instrument_Serif } from 'next/font/google'
+
+// Police éditoriale du titre, chargée uniquement sur cette page
+const fontEditorial = Instrument_Serif({ subsets: ['latin'], weight: '400', style: ['normal', 'italic'], display: 'swap', adjustFontFallback: false })
 
 const listVariants = {
   hidden: {},
@@ -678,6 +682,9 @@ export default function Amis() {
   return (
     <Layout title="Mes amis — COCO">
       <div className={styles.page}>
+        <style jsx global>{`
+          :root { --font-editorial: ${fontEditorial.style.fontFamily}; }
+        `}</style>
 
         {/* Feedback toast */}
         <AnimatePresence>

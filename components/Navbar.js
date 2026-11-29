@@ -237,7 +237,7 @@ export default function Navbar({ user: userProp }) {
                 backgroundClip: 'text',
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent',
-                fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                fontFamily: 'var(--font-display), var(--font-sans), sans-serif',
                 fontWeight: 900,
                 fontSize: '1.35rem',
                 letterSpacing: '-0.02em',

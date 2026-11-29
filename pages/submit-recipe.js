@@ -653,7 +653,7 @@ export default function SubmitRecipe() {
         .quickProgressFill {
           height: 100%;
           background: linear-gradient(90deg, #ff6b35, #f7931e);
-          transition: width 0.4s cubic-bezier(.4,1.4,.6,1);
+          transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
         }
         .quickSteps {
           display: flex;

@@ -594,7 +594,6 @@ export default function HuggingFaceBot() {
         /* Animation au hover uniquement sur desktop */
         @media (hover: hover) and (pointer: fine) {
           button[title*="Assistant IA"]:hover {
-            animation: bounceSubtle 1s infinite;
           }
         }
         

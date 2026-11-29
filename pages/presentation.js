@@ -191,7 +191,7 @@ export default function Presentation() {
             <div>
               <p className="landing-logo" style={{
                 margin: 0,
-                fontFamily: "'Plus Jakarta Sans', sans-serif",
+                fontFamily: 'var(--font-display), sans-serif',
                 lineHeight: 1.2,
                 fontSize: '1.6rem',
                 fontWeight: '700',
@@ -303,8 +303,7 @@ export default function Presentation() {
             justifyContent: 'center',
             fontSize: '3rem',
             margin: '0 auto 40px',
-            boxShadow: '0 15px 50px rgba(255, 107, 53, 0.3)',
-            animation: 'gentleBounce 3s ease-in-out infinite'
+            boxShadow: '0 15px 50px rgba(255, 107, 53, 0.3)'
           }}>
             🍽️
           </div>

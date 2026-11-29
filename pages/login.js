@@ -56,6 +56,8 @@ export default function Login() {
         alignItems: 'center',
         justifyContent: 'center',
         padding: '20px',
+        // Laisse la place à la barre de navigation fixe (sinon « Créer un compte » passe dessous)
+        paddingBottom: 'calc(110px + env(safe-area-inset-bottom, 0px))',
         position: 'relative'
       }}>
         {/* Background Pattern */}
@@ -124,8 +126,6 @@ export default function Login() {
                 fontWeight: '600',
                 fontSize: '0.9rem',
                 color: '#374151',
-                textTransform: 'uppercase',
-                letterSpacing: '0.5px'
               }}>
                 Email
               </label>
@@ -159,8 +159,6 @@ export default function Login() {
                 fontWeight: '600',
                 fontSize: '0.9rem',
                 color: '#374151',
-                textTransform: 'uppercase',
-                letterSpacing: '0.5px'
               }}>
                 Mot de passe
               </label>
@@ -207,8 +205,6 @@ export default function Login() {
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: '12px',
-                textTransform: 'uppercase',
-                letterSpacing: '0.5px',
                 transform: loading ? 'scale(0.98)' : 'scale(1)',
                 boxShadow: loading || !email || !password 
                   ? 'none' 

@@ -1,4 +1,5 @@
 import '../styles/globals.css'
+import { Inter, Plus_Jakarta_Sans } from 'next/font/google'
 import Footer from '../components/Footer'
 import { useEffect, useState } from 'react'
 import ErrorBoundary from '../components/ErrorBoundary'
@@ -9,6 +10,10 @@ import { AuthProvider, useAuth } from '../components/AuthContext'
 import { logFrontendError, logComponentEvent, logUserInteraction, logInfo, logDebug } from '../utils/logger'
 import HuggingFaceBot from '../components/HuggingFaceBot'
 import NotificationCenter from '../components/NotificationCenter'
+
+// Polices auto-hébergées par next/font (avant : @import Google Fonts bloquant le rendu)
+const fontSans = Inter({ subsets: ['latin'], weight: ['300', '400', '500', '600', '700'], display: 'swap' })
+const fontDisplay = Plus_Jakarta_Sans({ subsets: ['latin'], weight: ['300', '400', '500', '600', '700', '800'], display: 'swap' })
 
 function AuthenticatedNav({ user, signOut }) {
   const [showUserMenu, setShowUserMenu] = useState(false)
@@ -736,6 +741,12 @@ function AppContent({ Component, pageProps }) {
 function MyApp({ Component, pageProps }) {
   return (
     <ErrorBoundary>
+      <style jsx global>{`
+        :root {
+          --font-sans: ${fontSans.style.fontFamily};
+          --font-display: ${fontDisplay.style.fontFamily};
+        }
+      `}</style>
       <AuthProvider>
         <AppContent Component={Component} pageProps={pageProps} />
       </AuthProvider>
