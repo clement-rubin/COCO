@@ -142,7 +142,7 @@ export default function Home({ initialRecipes = [], initialEngagement = {} }) {
         <title>COCO - Classement et Recettes</title>
         <meta name="description" content="Classement mensuel des chefs et feed recettes COCO." />
         <link rel="icon" href="/favicon.ico" />
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
 
       <main className={styles.main}>

@@ -670,39 +670,37 @@ function AppContent({ Component, pageProps }) {
           to { width: 20px; opacity: 1; }
         }
         
+        /* Partager : le disque orange porte l'icône seule, le libellé
+           reste dessous comme les autres onglets (avant, il débordait
+           du disque et devenait gris sur orange, illisible). */
         .add-button {
-          background: linear-gradient(135deg, #FF6B35, #F7931E) !important;
-          border-radius: 50% !important;
-          width: 56px !important;
-          height: 56px !important;
-          box-shadow: 0 8px 25px rgba(255, 107, 53, 0.4) !important;
-          position: relative;
-          overflow: hidden;
+          background: none !important;
+          border: none !important;
+          box-shadow: none !important;
         }
-        
-        .add-button::before {
-          content: '';
-          position: absolute;
-          top: 0;
-          left: -100%;
-          width: 100%;
-          height: 100%;
-          background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-          transition: left 0.6s;
-        }
-        
-        .add-button:hover::before {
-          left: 100%;
-        }
-        
-        .add-button:hover {
-          transform: scale(1.15) translateY(-4px) !important;
-          box-shadow: 0 12px 35px rgba(255, 107, 53, 0.6) !important;
-        }
-        
+
         .add-button .nav-icon {
-          font-size: 1.8rem !important;
-          color: white !important;
+          display: grid;
+          place-items: center;
+          width: 46px;
+          height: 46px;
+          margin-top: -18px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #FF6B35, #F7931E);
+          box-shadow: 0 6px 16px rgba(255, 107, 53, 0.35);
+          font-size: 1.35rem !important;
+          filter: none;
+          transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease;
+        }
+
+        .add-button:hover .nav-icon,
+        .add-button:focus-visible .nav-icon {
+          transform: translateY(-2px);
+          box-shadow: 0 10px 22px rgba(255, 107, 53, 0.45);
+        }
+
+        .add-button:hover {
+          transform: none !important;
         }
 
         .home-notification-dock {

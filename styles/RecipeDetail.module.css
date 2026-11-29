@@ -100,6 +100,10 @@
   font-weight: 800;
   margin: 0 0 12px 0;
   line-height: 1.2;
+  /* globals.css force h1 en --text-primary : on rétablit le blanc du hero */
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  text-wrap: balance;
 }
 
 .description {
