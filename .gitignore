@@ -21,3 +21,6 @@ yarn-error.log*
 .DS_Store
 *.pem
 .vercel
+
+# Sauvegardes locales de migration (photos en base64, ~130 Mo)
+backups/

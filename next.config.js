@@ -1,6 +1,17 @@
 /** @type {import('next').NextConfig} */
 const isLocalWindows = process.platform === 'win32' && process.env.CI !== 'true'
 
+// Photos de recettes servies par Supabase Storage (bucket public recipe-images).
+// Doit être déployé AVANT que la base contienne des URL Storage : next/image
+// refuse tout hôte distant non déclaré. Voir docs/MIGRATION-IMAGES.md.
+const supabaseHost = (() => {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname
+  } catch {
+    return '*.supabase.co'
+  }
+})()
+
 const nextConfig = {
   reactStrictMode: true,
   images: {
@@ -9,6 +20,13 @@ const nextConfig = {
       'localhost',
       'c0c0r.netlify.app', // Add your Netlify domain
       // Add more domains if you serve images from other places
+    ],
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: supabaseHost,
+        pathname: '/storage/v1/object/public/**',
+      },
     ],
   },
   swcMinify: true,
