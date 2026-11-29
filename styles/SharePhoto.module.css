@@ -197,8 +197,8 @@
 
 .recommendedBadge {
   position: absolute;
-  top: -8px;
-  right: -8px;
+  top: 12px;
+  right: 12px;
   background: linear-gradient(135deg, #ff6b35, #f7931e);
   color: white;
   padding: 0.5rem 1rem;
@@ -245,6 +245,9 @@
 }
 
 .modeButton {
+  display: block;
+  font-family: inherit;
+  cursor: pointer;
   width: 100%;
   padding: 1rem 1.5rem;
   background: linear-gradient(135deg, #f3f4f6, #e5e7eb);
@@ -382,8 +385,8 @@
   }
   
   .recommendedBadge {
-    top: -6px;
-    right: -6px;
+    top: 12px;
+    right: 12px;
     padding: 0.4rem 0.8rem;
     font-size: 0.7rem;
   }

@@ -303,7 +303,7 @@ export default function SharePhoto() {
           }}
         >
           <div className={styles.modeIcon}>⚡</div>
-          <div className={styles.recommendedBadge}>RECOMMANDÉ</div>
+          <div className={styles.recommendedBadge}>Recommandé</div>
           <h3>Partage Express</h3>
           <p>Partagez instantanément avec style</p>
           <div className={styles.modeFeatures}>
@@ -312,7 +312,8 @@ export default function SharePhoto() {
             <span>🚀 Publié en 30 secondes</span>
             <span>✨ Parfait pour l'inspiration</span>
           </div>
-          <div className={styles.modeButton}>Partager maintenant ⚡</div>
+          {/* Vrai bouton : atteignable au clavier ; son clic remonte au onClick de la carte */}
+          <button type="button" className={styles.modeButton}>Partager maintenant ⚡</button>
         </div>
 
         {/* Mode complet - Design cohérent */}
@@ -333,7 +334,7 @@ export default function SharePhoto() {
             <span>⏱️ Temps de préparation</span>
             <span>🎯 Guide complet</span>
           </div>
-          <div className={styles.modeButton}>Créer la recette complète</div>
+          <button type="button" className={styles.modeButton}>Créer la recette complète</button>
         </div>
       </div>
       

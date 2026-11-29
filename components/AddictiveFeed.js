@@ -300,7 +300,7 @@ export default function AddictiveFeed({ initialRecipes = [], initialEngagement =
       recipe: {
         id: apiRecipe.id,
         title: apiRecipe.title,
-        description: apiRecipe.description || "Une délicieuse recette à découvrir !",
+        description: apiRecipe.description || '',
         image: imageUrl,
         category: apiRecipe.category || 'Autre',
         // VRAIES DONNÉES AU LIEU DE VALEURS ALÉATOIRES

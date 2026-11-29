@@ -55,7 +55,7 @@ export default function SocialFeed() {
           id: recipe.id,
           title: recipe.title,
           image: getRecipeImageUrl(recipe.image) || '/placeholder-recipe.jpg',
-          description: recipe.description || 'Une délicieuse recette à découvrir !'
+          description: recipe.description || ''
         },
         shares: Math.floor(Math.random() * 50) + 5,
         timeAgo: getTimeAgo(new Date(recipe.created_at)),
@@ -350,7 +350,7 @@ export default function SocialFeed() {
                 
                 <div className={styles.recipeInfo}>
                   <h3>{post.recipe.title}</h3>
-                  <p>{post.recipe.description}</p>
+                  {post.recipe.description && <p>{post.recipe.description}</p>}
                   <div className={styles.tags}>
                     {post.tags.map(tag => (
                       <span key={tag} className={styles.tag}>{tag}</span>

@@ -782,7 +782,7 @@ export default async function handler(req, res) {
           title: data.title.trim(),
           description: data.description && typeof data.description === 'string' && data.description.trim() 
             ? data.description.trim() 
-            : 'Recette partagée avec COCO ✨', // Valeur par défaut
+            : '', // Pas de texte générique enregistré en base
           image: imageUrl,
           prepTime: data.prepTime && typeof data.prepTime === 'string' ? data.prepTime.trim() : null,
           cookTime: data.cookTime && typeof data.cookTime === 'string' ? data.cookTime.trim() : null,
