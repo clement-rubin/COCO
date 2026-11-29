@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase'
+import { createClient } from '@supabase/supabase-js'
 import { 
   logInfo, 
   logError, 
@@ -106,6 +107,31 @@ function safeResponse(res, statusCode, data) {
   }
 }
 
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
+const SUPABASE_PUBLIC_KEY =
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+/**
+ * Identifie l'appelant à partir du jeton de session (Authorization: Bearer …).
+ * Renvoie l'utilisateur vérifié par Supabase Auth et un client Supabase propre
+ * à CETTE requête, qui agit en son nom : les règles RLS s'appliquent à lui.
+ * (Ne jamais poser de session sur le client partagé lib/supabase : elle fuirait
+ * d'une requête à l'autre.)
+ */
+async function authenticateRequest(req) {
+  const header = req.headers.authorization || req.headers.Authorization || ''
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : null
+  if (!token || !SUPABASE_URL || !SUPABASE_PUBLIC_KEY) return null
+
+  const client = createClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } }
+  })
+  const { data, error } = await client.auth.getUser(token)
+  if (error || !data?.user?.id) return null
+  return { user: data.user, client }
+}
+
 export default async function handler(req, res) {
   // En-têtes CORS
   res.setHeader('Access-Control-Allow-Origin', '*')
@@ -114,6 +140,33 @@ export default async function handler(req, res) {
 
   if (req.method === 'OPTIONS') {
     return safeResponse(res, 204, null)
+  }
+
+  // Écritures (POST / PUT / DELETE) : l'identité vient UNIQUEMENT du jeton de
+  // session vérifié. Avant, user_id était lu dans le corps ou l'URL, donc
+  // n'importe qui pouvait publier, modifier ou supprimer au nom de n'importe qui.
+  let db = supabase
+  if (['POST', 'PUT', 'DELETE'].includes(req.method)) {
+    const auth = await authenticateRequest(req)
+    if (!auth) {
+      return safeResponse(res, 401, {
+        error: 'Connexion requise',
+        message: 'Connectez-vous pour publier, modifier ou supprimer une recette.'
+      })
+    }
+    const claimed = req.method === 'DELETE' ? req.query?.user_id : req.body?.user_id
+    if (claimed && claimed !== auth.user.id) {
+      return safeResponse(res, 403, {
+        error: 'Action non autorisée',
+        message: 'Vous ne pouvez agir que sur vos propres recettes.'
+      })
+    }
+    if (req.method === 'DELETE') {
+      req.query = { ...req.query, user_id: auth.user.id }
+    } else if (req.body && typeof req.body === 'object') {
+      req.body.user_id = auth.user.id
+    }
+    db = auth.client
   }
 
   // Log API request start
@@ -643,7 +696,7 @@ export default async function handler(req, res) {
           }
 
           // Insertion directe sans validation supplémentaire
-          const { data: insertedData, error } = await supabase
+          const { data: insertedData, error } = await db
             .from('recipes')
             .insert([quickRecipe])
             .select()
@@ -672,7 +725,7 @@ export default async function handler(req, res) {
         
         if (data.user_id && typeof data.user_id === 'string' && data.user_id.trim()) {
           try {
-            const { data: profile, error: profileError } = await supabase
+            const { data: profile, error: profileError } = await db
               .from('profiles')
               .select('display_name')
               .eq('user_id', data.user_id.trim())
@@ -702,7 +755,7 @@ export default async function handler(req, res) {
                     bio: null
                   }
                   
-                  const { data: newProfile, error: createError } = await supabase
+                  const { data: newProfile, error: createError } = await db
                     .from('profiles')
                     .insert([defaultProfile])
                     .select()
@@ -849,7 +902,7 @@ export default async function handler(req, res) {
           throw new Error(`Champs obligatoires manquants: ${missingFields.join(', ')}`)
         }
         
-        const { data: insertedData, error } = await supabase
+        const { data: insertedData, error } = await db
           .from('recipes')
           .insert([newRecipe])
           .select()
@@ -937,7 +990,7 @@ export default async function handler(req, res) {
         })
 
         // Vérifier que la recette existe et appartient à l'utilisateur
-        const { data: existingRecipe, error: fetchError } = await supabase
+        const { data: existingRecipe, error: fetchError } = await db
           .from('recipes')
           .select('user_id, title')
           .eq('id', id)
@@ -977,7 +1030,7 @@ export default async function handler(req, res) {
         })
 
         // Effectuer la mise à jour
-        const { data: updatedRecipe, error: updateError } = await supabase
+        const { data: updatedRecipe, error: updateError } = await db
           .from('recipes')
           .update(updateData)
           .eq('id', id)
@@ -1042,7 +1095,7 @@ export default async function handler(req, res) {
         })
 
         // Vérifier que la recette existe et appartient à l'utilisateur
-        const { data: existingRecipe, error: fetchError } = await supabase
+        const { data: existingRecipe, error: fetchError } = await db
           .from('recipes')
           .select('user_id, title')
           .eq('id', id)
@@ -1069,7 +1122,7 @@ export default async function handler(req, res) {
         }
 
         // Effectuer la suppression
-        const { error: deleteError } = await supabase
+        const { error: deleteError } = await db
           .from('recipes')
           .delete()
           .eq('id', id)

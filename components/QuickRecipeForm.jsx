@@ -4,6 +4,7 @@ import { useAuth } from './AuthContext'
 import { uploadImageToSupabaseAndGetUrl } from '../utils/imageUtils'
 import { showTrophyNotification } from '../utils/notificationUtils'
 import styles from '../styles/QuickRecipe.module.css'
+import { authFetch } from '../utils/authFetch'
 
 export default function QuickRecipeForm() {
   const router = useRouter()
@@ -95,7 +96,7 @@ export default function QuickRecipeForm() {
 
       // Soumission avec timeout
       const response = await Promise.race([
-        fetch('/api/recipes', {
+        authFetch('/api/recipes', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(recipeData)

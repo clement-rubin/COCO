@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase'
 import { logInfo, logWarning, logError, logDebug } from './logger'
 import { checkAndUnlockTrophies, triggerTrophyCheck, checkTrophiesAfterProfileUpdate, getTrophyStats, syncTrophiesAfterAction } from './trophyUtils'
+import { authFetch } from './authFetch'
 
 /**
  * Récupère le nom d'affichage d'un utilisateur depuis son profil
@@ -928,7 +929,7 @@ export async function deleteUserRecipe(recipeId, userId) {
       return false
     }
     
-    const response = await fetch(`/api/recipes?id=${recipeId}&user_id=${userId}`, {
+    const response = await authFetch(`/api/recipes?id=${recipeId}&user_id=${userId}`, {
       method: 'DELETE'
     })
     
