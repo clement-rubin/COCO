@@ -642,25 +642,11 @@ export async function getUserStatsComplete(userId) {
       logWarning('Could not fetch recipes count', recipesErr)
     }
 
-    // Compter les amis
+    // Compter les amis dans les deux sens (amitiés envoyées ET reçues), comme la
+    // page /amis. L'ancien calcul ne comptait que user_id = moi (1 au lieu de 4).
     try {
-      const friendsCount = await safeCountQuery('friendships', { 
-        user_id: userId, 
-        status: 'accepted' 
-      })
-      // Note: Cette requête pourrait ne pas fonctionner avec OR, donc fallback
-      if (friendsCount === 0) {
-        // Essayer la méthode alternative
-        const { data: friendsData } = await supabase
-          .from('friendships')
-          .select('id')
-          .or(`user_id.eq.${userId},friend_id.eq.${userId}`)
-          .eq('status', 'accepted')
-        
-        stats.friendsCount = friendsData?.length || 0
-      } else {
-        stats.friendsCount = friendsCount
-      }
+      const friendship = await getFriendshipStats(userId)
+      stats.friendsCount = friendship.friends || 0
     } catch (friendsErr) {
       logWarning('Could not fetch friends count', friendsErr)
     }

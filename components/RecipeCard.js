@@ -330,7 +330,8 @@ const RecipeCard = ({
   const safeRecipe = {
     id: recipe.id || Math.random().toString(36),
     title: recipe.title || 'Recette sans titre',
-    description: recipe.description || 'Une délicieuse recette à découvrir !',
+    // Pas de texte de remplissage : une carte sans description n'en affiche pas
+    description: recipe.description || '',
     image: getImageUrl(recipe.image),
     author: recipe.author || 'Chef Anonyme',
     prepTime: recipe.prepTime || 'Non spécifié',
@@ -703,7 +704,7 @@ const RecipeCard = ({
               </p>
             )}
             
-            {isQuickShare && (
+            {isQuickShare && safeRecipe.description && (
               <p className={styles.recipeDescription} style={{
                 fontSize: '0.98rem',
                 color: '#374151',

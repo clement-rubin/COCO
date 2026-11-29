@@ -7,10 +7,13 @@ import { logError, logInfo, logUserInteraction } from '../utils/logger'
 import { getUserStatsComplete, updateProfileWithTrophySync } from '../utils/profileUtils'
 import styles from '../styles/ProfilePage.module.css'
 
+// Accord singulier / pluriel des compteurs (0 et 1 au singulier en français)
+const plural = (n, one, many) => (Number(n) > 1 ? many : one)
+
 const tabs = [
   { id: 'overview', label: 'Profil' },
   { id: 'recipes', label: 'Recettes' },
-  { id: 'trophies', label: 'Trophees' }
+  { id: 'trophies', label: 'Trophées' }
 ]
 
 const TAB_IDS = tabs.map((tab) => tab.id)
@@ -18,10 +21,10 @@ const TAB_IDS = tabs.map((tab) => tab.id)
 const PROFILE_FIELDS = ['display_name', 'bio', 'location', 'website', 'phone', 'date_of_birth']
 
 const tipDefinitions = [
-  { key: 'display_name', message: 'Ajoutez un nom affiche' },
+  { key: 'display_name', message: 'Ajoutez un nom affiché' },
   { key: 'bio', message: 'Partagez une courte bio' },
-  { key: 'location', message: 'Precisez votre ville' },
-  { key: 'website', message: 'Ajoutez un lien vers vos reseaux' },
+  { key: 'location', message: 'Précisez votre ville' },
+  { key: 'website', message: 'Ajoutez un lien vers vos réseaux' },
   { key: 'phone', message: 'Indiquez un moyen de contact' }
 ]
 
@@ -210,7 +213,7 @@ export default function Profil() {
       })
     } catch (loadError) {
       logError('Failed to load user profile', loadError)
-      setError('Impossible de charger votre profil. Veuillez reessayer.')
+      setError('Impossible de charger votre profil. Veuillez réessayer.')
     } finally {
       setLoading(false)
     }
@@ -312,7 +315,7 @@ export default function Profil() {
       }
     } catch (saveError) {
       logError('Failed to save profile', saveError)
-      setError('Impossible de sauvegarder le profil. Veuillez reessayer.')
+      setError('Impossible de sauvegarder le profil. Veuillez réessayer.')
     } finally {
       setSaving(false)
     }
@@ -355,25 +358,25 @@ export default function Profil() {
 
   const infoItems = useMemo(
     () => [
-      { label: 'Email', value: user?.email || 'Non renseigne' },
-      { label: 'Nom affiche', value: profile?.display_name || 'Non renseigne' },
-      { label: 'Biographie', value: profile?.bio || 'Non renseignee' },
-      { label: 'Ville', value: profile?.location || 'Non renseignee' },
+      { label: 'Email', value: user?.email || 'Non renseigné' },
+      { label: 'Nom affiché', value: profile?.display_name || 'Non renseigné' },
+      { label: 'Biographie', value: profile?.bio || 'Non renseignée' },
+      { label: 'Ville', value: profile?.location || 'Non renseignée' },
       {
         label: 'Site web',
-        value: profile?.website || 'Non renseigne',
+        value: profile?.website || 'Non renseigné',
         isLink: !!profile?.website
       },
-      { label: 'Telephone', value: profile?.phone || 'Non renseigne' },
+      { label: 'Téléphone', value: profile?.phone || 'Non renseigné' },
       {
         label: 'Date de naissance',
-        value: formatDate(profile?.date_of_birth) || 'Non renseignee'
+        value: formatDate(profile?.date_of_birth) || 'Non renseignée'
       },
       {
-        label: 'Confidentialite',
-        value: profile?.is_private ? 'Profil prive' : 'Profil public'
+        label: 'Confidentialité',
+        value: profile?.is_private ? 'Profil privé' : 'Profil public'
       },
-      { label: 'Membre depuis', value: userStats.memberSince || 'Non renseigne' }
+      { label: 'Membre depuis', value: userStats.memberSince || 'Non renseigné' }
     ],
     [profile, user, userStats.memberSince]
   )
@@ -395,10 +398,10 @@ export default function Profil() {
 
   const statsItems = useMemo(
     () => [
-      { label: 'Recettes', value: userStats.recipesCount },
-      { label: 'Amis', value: userStats.friendsCount },
-      { label: 'Likes', value: userStats.likesReceived },
-      { label: 'Trophees', value: userStats.trophiesUnlocked },
+      { label: plural(userStats.recipesCount, 'Recette', 'Recettes'), value: userStats.recipesCount },
+      { label: plural(userStats.friendsCount, 'Ami', 'Amis'), value: userStats.friendsCount },
+      { label: plural(userStats.likesReceived, 'J’aime reçu', 'J’aime reçus'), value: userStats.likesReceived },
+      { label: plural(userStats.trophiesUnlocked, 'Trophée', 'Trophées'), value: userStats.trophiesUnlocked },
       { label: 'Profil complet', value: `${userStats.profileCompleteness}%` }
     ],
     [userStats]
@@ -454,7 +457,7 @@ export default function Profil() {
         <form className={styles.form} onSubmit={handleFormSubmit}>
           <div className={styles.formRow}>
             <label className={styles.label} htmlFor="display_name">
-              Nom affiche
+              Nom affiché
             </label>
             <input
               id="display_name"
@@ -478,7 +481,7 @@ export default function Profil() {
               className={styles.textarea}
               value={editForm.bio}
               onChange={handleFieldChange('bio')}
-              placeholder="Parlez de votre cuisine prefere"
+              placeholder="Parlez de votre cuisine préférée"
             />
             {validationErrors.bio && (
               <p className={styles.validation}>{validationErrors.bio}</p>
@@ -588,7 +591,7 @@ export default function Profil() {
           {infoItems.map((item) => (
             <div className={styles.infoItem} key={item.label}>
               <span className={styles.infoLabel}>{item.label}</span>
-              {item.isLink && item.value && item.value !== 'Non renseigne' ? (
+              {item.isLink && item.value && item.value !== 'Non renseigné' ? (
                 <a
                   className={styles.infoValue}
                   href={item.value}
@@ -661,7 +664,7 @@ export default function Profil() {
 
   const renderTrophies = () => (
     <div>
-      <h2 className={styles.sectionTitle}>Mes trophees</h2>
+      <h2 className={styles.sectionTitle}>Mes trophées</h2>
       <TrophySection userId={user.id} />
     </div>
   )
@@ -691,7 +694,7 @@ export default function Profil() {
 
           {newTrophies.length > 0 && (
             <div className={styles.highlight}>
-              <strong>Nouveaux trophees debloques</strong>
+              <strong>Nouveaux trophées débloqués</strong>
               <ul className={styles.highlightList}>
                 {newTrophies.map((trophy) => (
                   <li key={trophy.id}>{trophy.name}</li>
@@ -715,7 +718,7 @@ export default function Profil() {
                       profile?.is_private ? styles.badgePrivate : ''
                     }`}
                   >
-                    {profile?.is_private ? 'Profil prive' : 'Profil public'}
+                    {profile?.is_private ? 'Profil privé' : 'Profil public'}
                   </span>
                 </div>
               </div>

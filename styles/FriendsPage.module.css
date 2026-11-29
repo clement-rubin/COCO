@@ -604,6 +604,9 @@
   .card {
     padding: 14px;
     gap: 10px;
+    /* Les boutons passent sous le nom : sans retour à la ligne, .cardActions
+       (width: 100%) écrasait .cardContent à 0px et les noms disparaissaient. */
+    flex-wrap: wrap;
   }
 
   .avatar {
