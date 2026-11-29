@@ -1,4 +1,5 @@
 import { logError, logDebug, logInfo } from './logger'
+import { authFetch } from './authFetch'
 
 /**
  * Get comments for a recipe
@@ -76,7 +77,7 @@ export async function addRecipeComment(recipeId, userId, text, userName) {
       textLength: text?.length
     })
 
-    const response = await fetch('/api/comments', {
+    const response = await authFetch('/api/comments', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -143,7 +144,7 @@ export async function deleteRecipeComment(commentId, userId) {
       userId: userId?.substring(0, 8) + '...'
     })
 
-    const response = await fetch(`/api/comments?comment_id=${commentId}&user_id=${userId}`, {
+    const response = await authFetch(`/api/comments?comment_id=${commentId}&user_id=${userId}`, {
       method: 'DELETE'
     })
 

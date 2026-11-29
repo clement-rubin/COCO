@@ -6,6 +6,7 @@ import { useAuth } from '../../components/AuthContext'
 import { logUserInteraction, logError, logInfo, logRecipeAction } from '../../utils/logger'
 import styles from '../../styles/RecipeDetail.module.css'
 import commentsStyles from '../../styles/SubmitRecipe.module.css'
+import { authFetch } from '../../utils/authFetch'
 
 // Les recettes partagées en mode rapide n'ont ni temps, ni ingrédients, ni étapes
 const hasValue = (value) => value !== null && value !== undefined && String(value).trim() !== ''
@@ -382,7 +383,7 @@ export default function RecipeDetail() {
       
       if (response.ok) {
         const commentsData = await response.json()
-        setComments(Array.isArray(commentsData) ? commentsData : [])
+        setComments(Array.isArray(commentsData) ? commentsData : (commentsData?.comments || []))
         
         logInfo('Comments loaded successfully', {
           recipeId: id,
@@ -418,7 +419,7 @@ export default function RecipeDetail() {
         userEmail: user.email
       })
 
-      const response = await fetch('/api/comments', {
+      const response = await authFetch('/api/comments', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -496,7 +497,7 @@ export default function RecipeDetail() {
   // Éditer un commentaire
   const startEditComment = (comment) => {
     setEditingComment(comment.id)
-    setEditCommentText(comment.content)
+    setEditCommentText(comment.content || comment.text || '')
   }
 
   const cancelEditComment = () => {
@@ -512,7 +513,7 @@ export default function RecipeDetail() {
 
     setSavingComment(true)
     try {
-      const response = await fetch('/api/comments', {
+      const response = await authFetch('/api/comments', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -571,7 +572,7 @@ export default function RecipeDetail() {
     }
 
     try {
-      const response = await fetch(`/api/comments?id=${commentId}&user_id=${user.id}`, {
+      const response = await authFetch(`/api/comments?id=${commentId}&user_id=${user.id}`, {
         method: 'DELETE'
       })
 
@@ -996,11 +997,11 @@ export default function RecipeDetail() {
                 <div className={commentsStyles.commentHeader}>
                   <div className={commentsStyles.commentAuthor}>
                     <div className={commentsStyles.commentAuthorAvatar}>
-                      {getInitials(comment.author_name || 'Anonyme')}
+                      {getInitials(comment.author_name || comment.user_name || 'Anonyme')}
                     </div>
                     <div>
                       <div className={commentsStyles.commentAuthorName}>
-                        {comment.author_name || 'Chef Anonyme'}
+                        {comment.author_name || comment.user_name || 'Chef Anonyme'}
                       </div>
                       <div className={commentsStyles.commentDate}>
                         {formatDate(comment.created_at)}
@@ -1069,7 +1070,7 @@ export default function RecipeDetail() {
                   </div>
                 ) : (
                   <p className={commentsStyles.commentText}>
-                    {comment.content}
+                    {comment.content || comment.text}
                   </p>
                 )}
                 

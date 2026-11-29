@@ -660,7 +660,7 @@ export const getCurrentProgress = async (mission, stats, user, supabase) => {
       case 'comments_given':
         if (!supabase) return 0;
         const { data: comments } = await supabase
-          .from('comments')
+          .from('recipe_comments')
           .select('id')
           .eq('user_id', user.id);
         return comments?.length || 0;
@@ -745,7 +745,7 @@ export const getCurrentProgress = async (mission, stats, user, supabase) => {
         if (!supabase) return 0;
         // Compter les commentaires sur des recettes d'utilisateurs récents
         const { data: helpComments } = await supabase
-          .from('comments')
+          .from('recipe_comments')
           .select(`
             id,
             recipes!inner(user_id, profiles!inner(created_at))
@@ -763,13 +763,13 @@ export const getCurrentProgress = async (mission, stats, user, supabase) => {
       case 'constructive_comments':
         if (!supabase) return 0;
         const { data: allComments } = await supabase
-          .from('comments')
-          .select('content')
+          .from('recipe_comments')
+          .select('text')
           .eq('user_id', user.id);
         
         // Filtrer les commentaires "constructifs" (plus de 20 caractères)
         const constructiveComments = allComments?.filter(c => 
-          c.content && c.content.length > 20
+          c.text && c.text.length > 20
         ) || [];
         
         return constructiveComments.length;

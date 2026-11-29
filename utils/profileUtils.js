@@ -322,28 +322,24 @@ export async function getFriendshipStats(userId) {
   try {
     const { data, error } = await supabase
       .from('friendships')
-      .select('status')
+      .select('status, user_id, friend_id')
       .or(`user_id.eq.${userId},friend_id.eq.${userId}`)
 
     if (error) {
       throw error
     }
 
-    const stats = { friends: 0, pending: 0, blocked: 0 }
+    // On compte des PERSONNES distinctes : une paire peut exister dans les deux
+    // sens (A -> B et B -> A) et ne doit compter qu'une fois.
+    const people = { accepted: new Set(), pending: new Set(), blocked: new Set() }
     for (const entry of data || []) {
-      switch (entry.status) {
-        case 'accepted':
-          stats.friends += 1
-          break
-        case 'pending':
-          stats.pending += 1
-          break
-        case 'blocked':
-          stats.blocked += 1
-          break
-        default:
-          break
-      }
+      const other = entry.user_id === userId ? entry.friend_id : entry.user_id
+      if (people[entry.status]) people[entry.status].add(other)
+    }
+    const stats = {
+      friends: people.accepted.size,
+      pending: people.pending.size,
+      blocked: people.blocked.size
     }
 
     logInfo('Friendship stats computed', {
@@ -1000,43 +996,20 @@ export async function deleteUserComment(commentId, userId) {
   }
 
   try {
-    // Vérifier que le commentaire appartient bien à l'utilisateur
-    const { data: comment, error: fetchError } = await supabase
-      .from('comments')
-      .select('user_id, content')
-      .eq('id', commentId)
-      .single()
+    // Passe par l'API, qui vérifie le jeton de session et ne supprime que
+    // les commentaires de l'appelant (table recipe_comments).
+    const response = await authFetch(`/api/comments?comment_id=${commentId}&user_id=${userId}`, {
+      method: 'DELETE'
+    })
 
-    if (fetchError) {
-      logError('Error fetching comment for deletion', fetchError, { commentId, userId })
-      return false
-    }
-
-    if (!comment || comment.user_id !== userId) {
-      logWarning('User attempted to delete comment they do not own', {
-        commentId,
-        commentOwnerId: comment?.user_id,
-        requestingUserId: userId
-      })
-      return false
-    }
-
-    // Supprimer le commentaire
-    const { error: deleteError } = await supabase
-      .from('comments')
-      .delete()
-      .eq('id', commentId)
-      .eq('user_id', userId) // Double vérification
-
-    if (deleteError) {
-      logError('Error deleting comment', deleteError, { commentId, userId })
+    if (!response.ok) {
+      logWarning('Comment deletion refused', { commentId, status: response.status })
       return false
     }
 
     logInfo('Comment deleted successfully', {
       commentId,
-      userId: userId.substring(0, 8) + '...',
-      contentPreview: comment.content?.substring(0, 50) + '...'
+      userId: userId.substring(0, 8) + '...'
     })
 
     return true

@@ -11,6 +11,10 @@ import { Instrument_Serif } from 'next/font/google'
 // Police éditoriale du titre, chargée uniquement sur cette page
 const fontEditorial = Instrument_Serif({ subsets: ['latin'], weight: '400', style: ['normal', 'italic'], display: 'swap', adjustFontFallback: false })
 
+// Une même personne ne doit apparaître qu'une fois, même si la base contient
+// deux amitiés (A -> B et B -> A). Voir sql/fix-duplicate-friendships.sql.
+const uniqueByUser = (list) => list.filter((f, i, all) => all.findIndex((x) => x.userId === f.userId) === i)
+
 const listVariants = {
   hidden: {},
   visible: { transition: { staggerChildren: 0.07, delayChildren: 0.04 } }
@@ -95,7 +99,7 @@ export default function Amis() {
         bio: f.friend_bio,
         avatar: f.friend_avatar_url
       })) || []
-      setFriends(formatted)
+      setFriends(uniqueByUser(formatted))
       return formatted
     } catch (error) {
       logError('Failed to load friends via RPC', error)
@@ -117,7 +121,7 @@ export default function Amis() {
           const p = byId[fid] || {}
           return { friendshipId: f.id, userId: fid, name: p.display_name || 'Utilisateur', bio: p.bio || '', avatar: p.avatar_url || null }
         })
-        setFriends(formatted)
+        setFriends(uniqueByUser(formatted))
         return formatted
       } catch {
         setFriends([])
@@ -271,7 +275,7 @@ export default function Amis() {
       }
     }).filter(r => r.userId)
 
-    setFriends(friendsList)
+    setFriends(uniqueByUser(friendsList))
     setFriendRequests(requestsList)
     return { friendsList, requestsList }
   }, [loadFriendsFallback, loadFriendRequestsFallback])

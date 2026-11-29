@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { logUserInteraction, logError } from '../utils/logger'
 import { showRecipeCommentNotification } from '../utils/notificationUtils'
 import styles from '../styles/Comments.module.css'
+import { authFetch } from '../utils/authFetch'
 
 export default function Comments({ 
   targetId, 
@@ -105,7 +106,7 @@ export default function Comments({
       setAriaLiveMsg('Envoi du commentaire en cours...')
       
       // Real API call instead of simulation
-      const response = await fetch('/api/comments', {
+      const response = await authFetch('/api/comments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
