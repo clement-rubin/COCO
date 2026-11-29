@@ -66,8 +66,9 @@ const envLocal = readEnvLocal()
 const SUPABASE_URL =
   process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || envLocal.NEXT_PUBLIC_SUPABASE_URL
 // La clé service-role ne vient QUE du shell (pas de .env.local)
-const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
-const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || envLocal.NEXT_PUBLIC_SUPABASE_ANON_KEY
+const SERVICE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
+const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+  envLocal.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || envLocal.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
 class Abort extends Error {}
 const fail = (message) => {
@@ -77,7 +78,7 @@ const fail = (message) => {
 function validateConfig() {
   if (!SUPABASE_URL) fail('NEXT_PUBLIC_SUPABASE_URL introuvable (env ou .env.local).')
   if ((APPLY || ROLLBACK_FILE) && !SERVICE_KEY) {
-    fail('--apply / --rollback exigent SUPABASE_SERVICE_ROLE_KEY dans l\'environnement du shell.')
+    fail('--apply / --rollback exigent SUPABASE_SECRET_KEY (ou SUPABASE_SERVICE_ROLE_KEY) dans l\'environnement du shell.')
   }
   if (APPLY && !SKIP_SITE_CHECK && CHECK_SITES.length === 0) {
     fail('--apply exige --check-sites <url1,url2,…> (les sites déployés), ou --skip-site-check en connaissance de cause.')
