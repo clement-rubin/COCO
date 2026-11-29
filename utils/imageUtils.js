@@ -802,20 +802,60 @@ export async function processImageForDirectStorage(fileOrDataUrl, filename = nul
   }
 }
 
+export const RECIPE_IMAGES_BUCKET = 'recipe-images'
+
+const dataUrlToBlob = (dataUrl) => {
+  const [header, base64] = dataUrl.split(',')
+  const mime = header.match(/^data:([^;]+)/)?.[1] || 'image/jpeg'
+  const bytes = atob(base64)
+  const buffer = new Uint8Array(bytes.length)
+  for (let i = 0; i < bytes.length; i++) buffer[i] = bytes.charCodeAt(i)
+  return { blob: new Blob([buffer], { type: mime }), mime }
+}
+
 /**
- * Uploads a File object to Supabase storage and returns the public URL
- * Now redirects to processImageForDirectStorage for direct database storage
+ * Compresse l'image puis l'envoie dans Supabase Storage (bucket recipe-images,
+ * dossier de l'utilisateur connecté) et renvoie son URL publique.
+ *
+ * Repli : si l'utilisateur n'est pas connecté ou si l'upload échoue (politique
+ * Storage pas encore appliquée, réseau…), on renvoie la data URL compressée,
+ * c'est-à-dire l'ancien comportement : la publication ne casse jamais.
+ *
  * @param {File|string} fileOrDataUrl - Fichier image ou dataURL
- * @param {string} [filename] - Nom du fichier (optionnel)
- * @returns {Promise<string>} Data URL prête pour stockage direct en base
+ * @param {string} [filename] - Nom du fichier (optionnel, pour les logs)
+ * @returns {Promise<string>} URL publique Storage, ou data URL en repli
  */
 export async function uploadImageToSupabaseAndGetUrl(fileOrDataUrl, filename = null) {
-  logInfo('uploadImageToSupabaseAndGetUrl called - redirecting to direct storage', {
-    inputType: typeof fileOrDataUrl,
-    filename
-  });
-  
-  return await processImageForDirectStorage(fileOrDataUrl, filename);
+  // Même compression qu'avant (800px, JPEG ~0.8) : seul l'endroit de stockage change
+  const dataUrl = await processImageForDirectStorage(fileOrDataUrl, filename)
+
+  try {
+    const { data: { user } = {} } = await supabase.auth.getUser()
+    if (!user?.id) {
+      logWarning('Upload Storage ignoré : utilisateur non connecté, repli data URL', { filename })
+      return dataUrl
+    }
+
+    const { blob, mime } = dataUrlToBlob(dataUrl)
+    const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'
+    const random = Math.random().toString(36).slice(2, 8)
+    const path = `${user.id}/${Date.now()}-${random}.${ext}`
+
+    const { error } = await supabase.storage
+      .from(RECIPE_IMAGES_BUCKET)
+      .upload(path, blob, { contentType: mime, cacheControl: '31536000', upsert: false })
+    if (error) throw error
+
+    const { data: { publicUrl } } = supabase.storage.from(RECIPE_IMAGES_BUCKET).getPublicUrl(path)
+    logInfo('Image envoyée dans Supabase Storage', { path, size: blob.size })
+    return publicUrl
+  } catch (error) {
+    logWarning('Upload Storage échoué, repli sur la data URL', {
+      filename,
+      message: error?.message
+    })
+    return dataUrl
+  }
 }
 
 /**
