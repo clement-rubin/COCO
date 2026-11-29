@@ -24,3 +24,6 @@ yarn-error.log*
 
 # Sauvegardes locales de migration (photos en base64, ~130 Mo)
 backups/
+
+# Fichiers générés par Netlify (ne pas versionner : une vieille fonction recipes.js y était déployée)
+.netlify/

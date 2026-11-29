@@ -6,6 +6,7 @@ import RecipeForm from '../../components/RecipeForm'
 import { canUserEditRecipe } from '../../utils/profileUtils'
 import { logInfo, logError, logUserInteraction } from '../../utils/logger'
 import styles from '../../styles/EditRecipe.module.css'
+import { authFetch } from '../../utils/authFetch'
 
 export default function EditRecipe() {
   const router = useRouter()
@@ -69,7 +70,7 @@ export default function EditRecipe() {
         user_id: recipe.user_id // Conserver le propriétaire original
       }
       
-      const response = await fetch('/api/recipes', {
+      const response = await authFetch('/api/recipes', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

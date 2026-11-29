@@ -6,6 +6,7 @@ import RecipeCard from '../components/RecipeCard'
 import DebugPanel from '../components/DebugPanel'
 import { logInfo, logError, logWarning } from '../utils/logger'
 import styles from '../styles/Recettes.module.css'
+import { authFetch } from '../utils/authFetch'
 
 export default function Recettes() {
   const router = useRouter()
@@ -298,7 +299,7 @@ export default function Recettes() {
     try {
       addDebugLog('INFO', 'Deleting recipe', { recipeId, userId: user.id?.substring(0, 8) + '...' })
       
-      const response = await fetch(`/api/recipes?id=${recipeId}&user_id=${user.id}`, {
+      const response = await authFetch(`/api/recipes?id=${recipeId}&user_id=${user.id}`, {
         method: 'DELETE'
       })
 

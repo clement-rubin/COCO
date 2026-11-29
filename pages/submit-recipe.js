@@ -7,6 +7,7 @@ import PhotoUpload from '../components/PhotoUpload'
 import styles from '../styles/SubmitRecipe.module.css'
 import { logDebug, logInfo, logError, logWarning, logUserInteraction } from '../utils/logger'
 import { uploadImageToSupabaseAndGetUrl } from '../utils/imageUtils'
+import { authFetch } from '../utils/authFetch'
 
 export default function SubmitRecipe() {
   const router = useRouter()
@@ -181,7 +182,7 @@ export default function SubmitRecipe() {
 
       // Soumission avec timeout court
       const response = await Promise.race([
-        fetch('/api/recipes', {
+        authFetch('/api/recipes', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(recipeData)
@@ -303,7 +304,7 @@ export default function SubmitRecipe() {
         formMode: 'quick'
       }
 
-      const response = await fetch('/api/recipes', {
+      const response = await authFetch('/api/recipes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(recipeData)

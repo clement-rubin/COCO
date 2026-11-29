@@ -7,6 +7,7 @@ import PhotoUpload from '../components/PhotoUpload'
 import { logUserInteraction, logError, logInfo } from '../utils/logger'
 import { uploadImageToSupabaseAndGetUrl } from '../utils/imageUtils'
 import styles from '../styles/SharePhoto.module.css'
+import { authFetch } from '../utils/authFetch'
 
 export default function SharePhoto() {
   const router = useRouter()
@@ -228,7 +229,7 @@ export default function SharePhoto() {
         title: recipeData.title
       })
 
-      const response = await fetch('/api/recipes', {
+      const response = await authFetch('/api/recipes', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
