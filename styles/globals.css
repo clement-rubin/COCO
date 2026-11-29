@@ -83,6 +83,55 @@
   --gradient-brand: linear-gradient(135deg, #FF6B6B 0%, #4ECDC4 100%);
   --gradient-warm: linear-gradient(135deg, #FFE0E0 0%, #FFF5F5 100%);
   --gradient-cool: linear-gradient(135deg, #E0F7F7 0%, #F0FDFD 100%);
+
+  /* Anciens tokens (restaurés) : supprimés du :root dans le commit 71e2f5e
+     mais encore utilisés par ~30 fichiers (forgot-password, reset-password,
+     auth/confirm, ShareButton, SocialFeed, UserShare, UserProfilePreview…).
+     Sans eux, padding, fonds et couleurs tombaient à 0 / transparent.
+     Valeurs reprises de leur dernière définition dans l'historique git.
+     À fusionner avec les tokens ci-dessus lors du passage design system. */
+  --primary-orange: #FF6B35;
+  --primary-orange-dark: #E5522E;
+  --primary-orange-light: #FF8A5B;
+  --primary-coral: #FF8A65;
+  --primary-peach: rgba(255, 107, 53, 0.1);
+  --primary-color: #FF6B6B;
+  --accent-color: #FFE66D;
+  --secondary-green: #4CAF50;
+  --secondary-green-light: #81C784;
+  --warm-cream: #FFF8E1;
+  --success: #10B981;
+  --warning: #F59E0B;
+
+  --bg-card: #FFFFFF;
+  --background-card: #FFFFFF;
+  --bg-light: #F5F7FA;
+  --background-light: #F7F7F7;
+  --bg-gradient: linear-gradient(135deg, var(--primary-orange) 0%, var(--primary-coral) 100%);
+
+  --text-dark: #2C3E50;
+  --text-medium: #6C757D;
+  --text-light: #ADB5BD;
+  --text-muted: #71717A;
+  --text-color: #333333;
+  --border-color: #E0E0E0;
+
+  --spacing-xs: 0.5rem;
+  --spacing-sm: 1rem;
+  --spacing-md: 1.5rem;
+  --spacing-lg: 2rem;
+  --spacing-xl: 3rem;
+  --spacing-2xl: 4rem;
+
+  --border-radius-small: 8px;
+  --border-radius-medium: 12px;
+  --border-radius-large: 16px;
+
+  --shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  --shadow-light: 0 2px 8px rgba(0, 0, 0, 0.1);
+  --shadow-medium: 0 12px 40px rgba(255, 107, 53, 0.15);
+  --shadow-heavy: 0 8px 24px rgba(0, 0, 0, 0.2);
+  --transition: all 0.3s ease;
 }
 
 html {
