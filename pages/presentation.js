@@ -3,6 +3,81 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../components/AuthContext'
 import { useRouter } from 'next/router'
 
+// Données statiques au niveau module : l’interval des témoignages peut
+// être créé pendant le rendu de chargement, avant le corps du composant.
+const features = [
+  {
+    icon: '📸',
+    title: 'Partagez vos créations',
+    description: 'Capturez et partagez vos plus belles réalisations culinaires avec la communauté',
+    details: 'Prenez des photos de vos plats, ajoutez la recette et les étapes de préparation. Inspirez d\'autres cuisiniers avec vos créations originales.',
+    color: '#10b981'
+  },
+  {
+    icon: '🔍',
+    title: 'Découvrez l\'inspiration',
+    description: 'Explorez des milliers de recettes créatives partagées par d\'autres passionnés',
+    details: 'Naviguez par catégories, filtrez par ingrédients ou difficulté. Sauvegardez vos recettes préférées pour plus tard.',
+    color: '#3b82f6'
+  },
+  {
+    icon: '👥',
+    title: 'Connectez-vous',
+    description: 'Suivez vos chefs préférés et échangez avec une communauté bienveillante',
+    details: 'Créez votre réseau culinaire, échangez des conseils et participez à des défis cuisine entre amis.',
+    color: '#ef4444'
+  },
+  {
+    icon: '🏆',
+    title: 'Progressez ensemble',
+    description: 'Participez à des compétitions amicales et débloquez des trophées',
+    details: 'Relevez des défis hebdomadaires, gagnez des points et montez dans le classement communautaire.',
+    color: '#f59e0b'
+  },
+  {
+    icon: '🎯',
+    title: 'Organisez vos recettes',
+    description: 'Créez des collections personnalisées et planifiez vos repas',
+    details: 'Organisez vos recettes par occasion, saison ou type de plat. Planifiez vos menus de la semaine facilement.',
+    color: '#8b5cf6'
+  },
+  {
+    icon: '💬',
+    title: 'Échangez et apprenez',
+    description: 'Posez des questions, partagez des astuces et apprenez des autres',
+    details: 'Commentez les recettes, demandez des conseils et partagez vos propres astuces de cuisine.',
+    color: '#ec4899'
+  }
+]
+
+const testimonials = [
+  {
+    name: 'Marie C.',
+    role: 'Passionnée de pâtisserie',
+    content: 'COCO a transformé ma façon de cuisiner ! Je trouve toujours de nouvelles idées et j\'adore partager mes créations avec la communauté.',
+    avatar: '👩‍🍳'
+  },
+  {
+    name: 'Thomas L.',
+    role: 'Chef amateur',
+    content: 'Une app géniale pour découvrir de nouvelles recettes et progresser. Les défis hebdomadaires me motivent à sortir de ma zone de confort !',
+    avatar: '👨‍🍳'
+  },
+  {
+    name: 'Sophie M.',
+    role: 'Maman de famille',
+    content: 'Parfait pour organiser mes repas de la semaine. Mes enfants adorent participer aux recettes que je trouve sur COCO.',
+    avatar: '👩'
+  }
+]
+
+const stats = [
+  { number: '10K+', label: 'Recettes partagées', icon: '📝' },
+  { number: '5K+', label: 'Cuisiniers actifs', icon: '👥' },
+  { number: '50K+', label: 'Photos de plats', icon: '📸' },
+  { number: '1K+', label: 'Défis relevés', icon: '🏆' }
+]
+
 export default function Presentation() {
   const { user, loading } = useAuth()
   const router = useRouter()
@@ -64,79 +139,6 @@ export default function Presentation() {
   if (user) {
     return null // Sera redirigé
   }
-
-  const features = [
-    {
-      icon: '📸',
-      title: 'Partagez vos créations',
-      description: 'Capturez et partagez vos plus belles réalisations culinaires avec la communauté',
-      details: 'Prenez des photos de vos plats, ajoutez la recette et les étapes de préparation. Inspirez d\'autres cuisiniers avec vos créations originales.',
-      color: '#10b981'
-    },
-    {
-      icon: '🔍',
-      title: 'Découvrez l\'inspiration',
-      description: 'Explorez des milliers de recettes créatives partagées par d\'autres passionnés',
-      details: 'Naviguez par catégories, filtrez par ingrédients ou difficulté. Sauvegardez vos recettes préférées pour plus tard.',
-      color: '#3b82f6'
-    },
-    {
-      icon: '👥',
-      title: 'Connectez-vous',
-      description: 'Suivez vos chefs préférés et échangez avec une communauté bienveillante',
-      details: 'Créez votre réseau culinaire, échangez des conseils et participez à des défis cuisine entre amis.',
-      color: '#ef4444'
-    },
-    {
-      icon: '🏆',
-      title: 'Progressez ensemble',
-      description: 'Participez à des compétitions amicales et débloquez des trophées',
-      details: 'Relevez des défis hebdomadaires, gagnez des points et montez dans le classement communautaire.',
-      color: '#f59e0b'
-    },
-    {
-      icon: '🎯',
-      title: 'Organisez vos recettes',
-      description: 'Créez des collections personnalisées et planifiez vos repas',
-      details: 'Organisez vos recettes par occasion, saison ou type de plat. Planifiez vos menus de la semaine facilement.',
-      color: '#8b5cf6'
-    },
-    {
-      icon: '💬',
-      title: 'Échangez et apprenez',
-      description: 'Posez des questions, partagez des astuces et apprenez des autres',
-      details: 'Commentez les recettes, demandez des conseils et partagez vos propres astuces de cuisine.',
-      color: '#ec4899'
-    }
-  ]
-
-  const testimonials = [
-    {
-      name: 'Marie C.',
-      role: 'Passionnée de pâtisserie',
-      content: 'COCO a transformé ma façon de cuisiner ! Je trouve toujours de nouvelles idées et j\'adore partager mes créations avec la communauté.',
-      avatar: '👩‍🍳'
-    },
-    {
-      name: 'Thomas L.',
-      role: 'Chef amateur',
-      content: 'Une app géniale pour découvrir de nouvelles recettes et progresser. Les défis hebdomadaires me motivent à sortir de ma zone de confort !',
-      avatar: '👨‍🍳'
-    },
-    {
-      name: 'Sophie M.',
-      role: 'Maman de famille',
-      content: 'Parfait pour organiser mes repas de la semaine. Mes enfants adorent participer aux recettes que je trouve sur COCO.',
-      avatar: '👩'
-    }
-  ]
-
-  const stats = [
-    { number: '10K+', label: 'Recettes partagées', icon: '📝' },
-    { number: '5K+', label: 'Cuisiniers actifs', icon: '👥' },
-    { number: '50K+', label: 'Photos de plats', icon: '📸' },
-    { number: '1K+', label: 'Défis relevés', icon: '🏆' }
-  ]
 
   return (
     <div style={{
