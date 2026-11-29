@@ -84,6 +84,11 @@
   --gradient-warm: linear-gradient(135deg, #FFE0E0 0%, #FFF5F5 100%);
   --gradient-cool: linear-gradient(135deg, #E0F7F7 0%, #F0FDFD 100%);
 
+  /* Orange de marque assez sombre pour du texte : ~5.2:1 sur blanc.
+     #FF6B35 et #FF6B6B restent réservés aux fonds et aux grandes surfaces. */
+  --brand-ink: #C2410C;
+  --focus-ring: #C2410C;
+
   /* Anciens tokens (restaurés) : supprimés du :root dans le commit 71e2f5e
      mais encore utilisés par ~30 fichiers (forgot-password, reset-password,
      auth/confirm, ShareButton, SocialFeed, UserShare, UserProfilePreview…).
@@ -137,6 +142,29 @@
 html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
+}
+
+/* Focus clavier visible partout. Les modules CSS font souvent
+   `outline: none` sur :focus ; pour les contrôles cliquables,
+   on force l'anneau au clavier uniquement (:focus-visible). */
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+select:focus-visible,
+[role="button"]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+  outline: 2px solid var(--focus-ring) !important;
+  outline-offset: 2px !important;
+}
+
+:where(input, textarea):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+::selection {
+  background: rgba(255, 107, 53, 0.22);
+  color: inherit;
 }
 
 body {
@@ -364,7 +392,8 @@ a:hover {
   gap: 4px;
   padding: 10px 6px;
   border-radius: 14px;
-  color: var(--text-tertiary);
+  /* #666 sur fond quasi blanc : ~5.7:1 (l'ancien --text-tertiary #999 faisait ~2.8:1) */
+  color: var(--text-secondary);
   text-decoration: none;
   transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s ease;
   min-width: 44px;
@@ -374,12 +403,12 @@ a:hover {
 
 .nav-item:hover,
 .nav-item:focus-visible {
-  color: var(--primary);
+  color: var(--brand-ink);
   transform: translateY(-2px) scale(1.03);
 }
 
 .nav-item.active {
-  color: var(--primary);
+  color: var(--brand-ink);
 }
 
 .nav-item.active::after,
@@ -402,7 +431,7 @@ a:hover {
 }
 
 .nav-label {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.01em;
 }

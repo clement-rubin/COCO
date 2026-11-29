@@ -2,9 +2,9 @@ import Head from 'next/head'
 import { useState, useEffect } from 'react'
 import { useAuth } from '../components/AuthContext'
 import { useRouter } from 'next/router'
+import { supabase } from '../lib/supabase'
 
-// Données statiques au niveau module : l’interval des témoignages peut
-// être créé pendant le rendu de chargement, avant le corps du composant.
+// Données statiques au niveau module (hors du rendu du composant).
 const features = [
   {
     icon: '📸',
@@ -50,39 +50,20 @@ const features = [
   }
 ]
 
-const testimonials = [
-  {
-    name: 'Marie C.',
-    role: 'Passionnée de pâtisserie',
-    content: 'COCO a transformé ma façon de cuisiner ! Je trouve toujours de nouvelles idées et j\'adore partager mes créations avec la communauté.',
-    avatar: '👩‍🍳'
-  },
-  {
-    name: 'Thomas L.',
-    role: 'Chef amateur',
-    content: 'Une app géniale pour découvrir de nouvelles recettes et progresser. Les défis hebdomadaires me motivent à sortir de ma zone de confort !',
-    avatar: '👨‍🍳'
-  },
-  {
-    name: 'Sophie M.',
-    role: 'Maman de famille',
-    content: 'Parfait pour organiser mes repas de la semaine. Mes enfants adorent participer aux recettes que je trouve sur COCO.',
-    avatar: '👩'
-  }
+// Compteurs réels lus dans Supabase (remplacent les anciens « 10K+ », « 5K+ »…)
+const STAT_DEFS = [
+  { key: 'recipes', label: 'Recettes partagées', icon: '📝' },
+  { key: 'cooks', label: 'Cuisiniers inscrits', icon: '👥' },
+  { key: 'likes', label: '« J’aime » donnés', icon: '❤️' }
 ]
 
-const stats = [
-  { number: '10K+', label: 'Recettes partagées', icon: '📝' },
-  { number: '5K+', label: 'Cuisiniers actifs', icon: '👥' },
-  { number: '50K+', label: 'Photos de plats', icon: '📸' },
-  { number: '1K+', label: 'Défis relevés', icon: '🏆' }
-]
+const formatCount = (n) => new Intl.NumberFormat('fr-FR').format(n)
 
 export default function Presentation() {
   const { user, loading } = useAuth()
   const router = useRouter()
   const [isScrolled, setIsScrolled] = useState(false)
-  const [currentTestimonial, setCurrentTestimonial] = useState(0)
+  const [stats, setStats] = useState(null)
 
   // Rediriger si l'utilisateur est connecté
   useEffect(() => {
@@ -101,12 +82,18 @@ export default function Presentation() {
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
 
-  // Rotation automatique des témoignages
+  // Chiffres réels de la communauté ; en cas d'erreur le bloc reste masqué
   useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentTestimonial((prev) => (prev + 1) % testimonials.length)
-    }, 5000)
-    return () => clearInterval(interval)
+    let cancelled = false
+    const count = (table) =>
+      supabase.from(table).select('id', { count: 'exact', head: true })
+    Promise.all([count('recipes'), count('profiles'), count('recipe_likes')])
+      .then(([recipes, cooks, likes]) => {
+        if (cancelled || recipes.error || cooks.error || likes.error) return
+        setStats({ recipes: recipes.count, cooks: cooks.count, likes: likes.count })
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
   }, [])
 
   if (loading) {
@@ -150,7 +137,7 @@ export default function Presentation() {
         <title>COCO - La communauté culinaire qui vous inspire</title>
         <meta name="description" content="Rejoignez COCO, la plateforme sociale dédiée à la cuisine. Partagez vos recettes, découvrez de nouvelles saveurs et connectez-vous avec des passionnés de cuisine du monde entier." />
         <link rel="icon" href="/favicon.ico" />
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="keywords" content="recettes, cuisine, communauté, partage, food, cooking, social" />
         <meta property="og:title" content="COCO - La communauté culinaire qui vous inspire" />
         <meta property="og:description" content="Partagez vos recettes, découvrez de nouvelles saveurs et connectez-vous avec des passionnés de cuisine." />
@@ -202,8 +189,10 @@ export default function Presentation() {
             </div>
             
             <div>
-              <h1 style={{
+              <p style={{
                 margin: 0,
+                fontFamily: "'Plus Jakarta Sans', sans-serif",
+                lineHeight: 1.2,
                 fontSize: '1.6rem',
                 fontWeight: '700',
                 background: 'linear-gradient(135deg, #ff6b35, #f7931e)',
@@ -212,7 +201,7 @@ export default function Presentation() {
                 letterSpacing: '-0.5px'
               }}>
                 COCO
-              </h1>
+              </p>
               <p style={{
                 margin: 0,
                 fontSize: '0.8rem',
@@ -421,6 +410,7 @@ export default function Presentation() {
           </div>
 
           {/* Statistiques */}
+          {stats && (
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
@@ -428,9 +418,9 @@ export default function Presentation() {
             maxWidth: '600px',
             margin: '0 auto'
           }}>
-            {stats.map((stat, index) => (
+            {STAT_DEFS.map((stat) => (
               <div
-                key={index}
+                key={stat.key}
                 style={{
                   textAlign: 'center',
                   padding: '20px',
@@ -447,7 +437,7 @@ export default function Presentation() {
                   color: '#ff6b35',
                   marginBottom: '4px'
                 }}>
-                  {stat.number}
+                  {formatCount(stats[stat.key] ?? 0)}
                 </div>
                 <div style={{
                   fontSize: '0.9rem',
@@ -459,6 +449,7 @@ export default function Presentation() {
               </div>
             ))}
           </div>
+          )}
         </div>
       </div>
 
@@ -563,102 +554,6 @@ export default function Presentation() {
                 </p>
               </div>
             ))}
-          </div>
-        </div>
-
-        {/* Section témoignages */}
-        <div style={{
-          background: 'linear-gradient(135deg, rgba(255, 107, 53, 0.05), rgba(247, 147, 30, 0.05))',
-          padding: '80px 20px',
-          margin: '60px 0'
-        }}>
-          <div style={{
-            maxWidth: '800px',
-            margin: '0 auto',
-            textAlign: 'center'
-          }}>
-            <h2 style={{
-              fontSize: '2.2rem',
-              fontWeight: '700',
-              color: '#1f2937',
-              margin: '0 0 20px 0'
-            }}>
-              Ils adorent cuisiner avec COCO
-            </h2>
-            <p style={{
-              fontSize: '1.1rem',
-              color: '#6b7280',
-              marginBottom: '50px'
-            }}>
-              Découvrez ce que nos utilisateurs pensent de leur expérience
-            </p>
-
-            <div style={{
-              background: 'white',
-              borderRadius: '24px',
-              padding: '40px',
-              boxShadow: '0 10px 40px rgba(0, 0, 0, 0.1)',
-              position: 'relative',
-              minHeight: '200px',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center'
-            }}>
-              <div style={{
-                fontSize: '3rem',
-                marginBottom: '20px'
-              }}>
-                {testimonials[currentTestimonial].avatar}
-              </div>
-              <blockquote style={{
-                fontSize: '1.2rem',
-                color: '#374151',
-                fontStyle: 'italic',
-                lineHeight: '1.6',
-                margin: '0 0 24px 0'
-              }}>
-                "{testimonials[currentTestimonial].content}"
-              </blockquote>
-              <div>
-                <div style={{
-                  fontWeight: '700',
-                  color: '#1f2937',
-                  fontSize: '1.1rem'
-                }}>
-                  {testimonials[currentTestimonial].name}
-                </div>
-                <div style={{
-                  color: '#6b7280',
-                  fontSize: '0.9rem'
-                }}>
-                  {testimonials[currentTestimonial].role}
-                </div>
-              </div>
-
-              {/* Indicateurs */}
-              <div style={{
-                display: 'flex',
-                justifyContent: 'center',
-                gap: '8px',
-                marginTop: '24px'
-              }}>
-                {testimonials.map((_, index) => (
-                  <button
-                    key={index}
-                    onClick={() => setCurrentTestimonial(index)}
-                    style={{
-                      width: '12px',
-                      height: '12px',
-                      borderRadius: '50%',
-                      border: 'none',
-                      background: index === currentTestimonial ? '#ff6b35' : '#e5e7eb',
-                      cursor: 'pointer',
-                      transition: 'all 0.3s ease'
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
           </div>
         </div>
 
