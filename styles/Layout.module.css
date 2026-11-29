@@ -56,11 +56,8 @@
 .logoText {
   font-size: 1.5rem;
   font-weight: 800;
-  background: linear-gradient(135deg, #ff6b35, #f7931e);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
   letter-spacing: -0.02em;
+  color: var(--brand-ink);
 }
 
 .nav {
@@ -250,10 +247,7 @@
   color: var(--text-primary);
   margin-bottom: var(--space-6);
   text-align: center;
-  background: linear-gradient(135deg, #1f2937, #374151);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: #1f2937;
 }
 
 .grid {
@@ -313,7 +307,7 @@
   border: 3px solid var(--border-light);
   border-top-color: var(--primary);
   border-radius: var(--radius-full);
-  animation: enhancedSpin 1s cubic-bezier(0.68, -0.55, 0.265, 1.55) infinite;
+  animation: enhancedSpin 1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
   box-shadow: 0 4px 15px rgba(255, 107, 53, 0.2);
   position: relative;
 }
@@ -353,10 +347,7 @@
   font-weight: 600;
   margin-bottom: var(--space-2);
   color: var(--text-primary);
-  background: linear-gradient(135deg, #ff6b35, #f7931e);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--brand-ink);
 }
 
 .emptyDescription {

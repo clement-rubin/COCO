@@ -293,7 +293,7 @@
   padding: 12px;
   background: #f8fafc;
   border-radius: 12px;
-  border-left: 4px solid #ff6b35;
+  border: 1px solid #ff6b3533;
 }
 
 .ingredientBullet {
@@ -349,7 +349,7 @@
   padding: 16px;
   background: linear-gradient(135deg, #fff7ed, #fef3c7);
   border-radius: 12px;
-  border-left: 4px solid #fbbf24;
+  border: 1px solid #fbbf2433;
 }
 
 .tipIcon {

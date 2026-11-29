@@ -537,8 +537,7 @@ export default function MesRecettes() {
                 <div style={{ 
                   fontSize: '2.5rem', 
                   marginBottom: '12px',
-                  filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))',
-                  animation: `iconBounce 2s ease-in-out infinite ${index * 0.3}s`
+                  filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
                 }}>
                   {stat.icon}
                 </div>

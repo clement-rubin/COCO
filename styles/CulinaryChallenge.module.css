@@ -17,10 +17,7 @@
 .headerContent h1 {
   font-size: 2.5rem;
   margin-bottom: 0.5rem;
-  background: linear-gradient(135deg, #ff6b35, #f7931e);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--brand-ink);
 }
 
 .headerContent p {
@@ -127,6 +124,8 @@
   right: 0;
   height: 4px;
   background: var(--card-gradient);
+  /* Bande décorative retirée (audit) */
+  display: none;
 }
 
 .challengeCard:hover {
@@ -368,7 +367,7 @@
   color: #374151;
   font-size: 1rem;
   margin-bottom: 1.5rem;
-  border-left: 4px solid #ff6b35;
+  border: 1px solid #ff6b3533;
 }
 
 .techniquesList, .saucesList {
@@ -390,7 +389,7 @@
   padding: 0.5rem 1rem;
   margin-bottom: 0.5rem;
   border-radius: 8px;
-  border-left: 3px solid #ff6b35;
+  border: 1px solid #ff6b3533;
 }
 
 .recipeHeader {

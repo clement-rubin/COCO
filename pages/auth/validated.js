@@ -201,7 +201,6 @@ export default function AccountValidated() {
         .success-icon {
           font-size: 5rem;
           margin-bottom: 1.5rem;
-          animation: bounce 2s ease infinite;
         }
         
         @keyframes bounce {

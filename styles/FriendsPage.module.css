@@ -1,5 +1,4 @@
 /* FriendsPage — Instrument Serif editorial hero + warm cream social cards */
-@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 /* ─── Page shell ───────────────────────────────────────────────────────── */
 
@@ -23,7 +22,7 @@
   gap: 10px;
   padding: 12px 22px;
   border-radius: 100px;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-display), sans-serif;
   font-size: 0.88rem;
   font-weight: 600;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.14);
@@ -83,7 +82,7 @@
 }
 
 .heroTitle {
-  font-family: 'Instrument Serif', Georgia, serif;
+  font-family: var(--font-editorial), Georgia, serif;
   font-style: italic;
   font-size: clamp(2.8rem, 7vw, 5rem);
   font-weight: 400;
@@ -94,7 +93,7 @@
 }
 
 .heroSub {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-display), sans-serif;
   font-size: 0.95rem;
   color: #8c7d6e;
   font-weight: 400;
@@ -120,7 +119,7 @@
 
 .statValue {
   display: block;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-display), sans-serif;
   font-size: 1.9rem;
   font-weight: 800;
   line-height: 1;
@@ -129,7 +128,7 @@
 
 .statLabel {
   display: block;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-display), sans-serif;
   font-size: 0.72rem;
   font-weight: 600;
   color: #a89e94;
@@ -182,7 +181,7 @@
   padding: 13px 42px 13px 38px;
   border: 1.5px solid #e8e0d5;
   border-radius: 14px;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-display), sans-serif;
   font-size: 0.93rem;
   background: #ffffff;
   color: #1c1209;
@@ -222,7 +221,7 @@
   color: #ffffff;
   border: none;
   border-radius: 14px;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-display), sans-serif;
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
@@ -267,7 +266,7 @@
   background: transparent;
   border: none;
   border-radius: 11px;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-display), sans-serif;
   font-size: 0.86rem;
   font-weight: 600;
   color: #7a6d62;
@@ -314,7 +313,7 @@
 }
 
 .sectionLabel {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-display), sans-serif;
   font-size: 0.75rem;
   font-weight: 700;
   color: #a89e94;
@@ -370,6 +369,8 @@
   border-radius: 18px 0 0 18px;
   opacity: 0;
   transition: opacity 0.18s ease;
+  /* Bande décorative retirée (audit) */
+  display: none;
 }
 
 .card:hover {
@@ -391,7 +392,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-display), sans-serif;
   font-weight: 700;
   font-size: 1rem;
   color: #ffffff;
@@ -414,7 +415,7 @@
 
 .cardContent strong {
   display: block;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-display), sans-serif;
   font-size: 0.93rem;
   font-weight: 700;
   color: #1c1209;
@@ -425,7 +426,7 @@
 }
 
 .cardContent span {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-display), sans-serif;
   font-size: 0.8rem;
   color: #a89e94;
   display: -webkit-box;
@@ -452,7 +453,7 @@
   color: #ffffff;
   border: none;
   border-radius: 10px;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-display), sans-serif;
   font-size: 0.81rem;
   font-weight: 700;
   cursor: pointer;
@@ -477,7 +478,7 @@
   color: #7a6d62;
   border: 1.5px solid #e8e0d5;
   border-radius: 10px;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-display), sans-serif;
   font-size: 0.81rem;
   font-weight: 600;
   cursor: pointer;
@@ -511,7 +512,7 @@
 }
 
 .emptyText {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-display), sans-serif;
   font-size: 0.95rem;
   color: #8c7d6e;
   margin-bottom: 20px;
@@ -526,7 +527,7 @@
   justify-content: center;
   gap: 16px;
   margin: 120px auto;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-display), sans-serif;
   font-size: 0.9rem;
   color: #8c7d6e;
 }

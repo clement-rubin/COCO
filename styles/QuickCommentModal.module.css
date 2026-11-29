@@ -261,7 +261,6 @@
 .successIcon {
   font-size: 4rem;
   margin-bottom: 20px;
-  animation: bounce 0.6s ease-out;
 }
 
 .successTitle {

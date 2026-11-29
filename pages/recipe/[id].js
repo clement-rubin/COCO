@@ -911,8 +911,11 @@ export default function RecipeDetail() {
       <div className={commentsStyles.commentsSection}>
         <div className={commentsStyles.commentsHeader}>
           <h2 className={commentsStyles.commentsTitle}>
-            💬 Commentaires
-            <span className={commentsStyles.commentsCount}>
+            <span aria-hidden="true">💬</span> Commentaires
+            <span
+              className={commentsStyles.commentsCount}
+              aria-label={`${comments.length} commentaire${comments.length > 1 ? 's' : ''}`}
+            >
               {comments.length}
             </span>
           </h2>

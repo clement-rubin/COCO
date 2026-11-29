@@ -50,9 +50,7 @@
   justify-content: space-between;
   margin-bottom: 32px;
   padding-bottom: 20px;
-  border-bottom: 3px solid transparent;
-  background: linear-gradient(white, white) padding-box,
-              linear-gradient(90deg, #ff6b35, #3b82f6) border-box;
+  border-bottom: 1px solid #f1f5f9;
   border-radius: 16px;
 }
 
@@ -62,12 +60,9 @@
   gap: 12px;
   font-size: 1.8rem;
   font-weight: 800;
-  background: linear-gradient(135deg, #1e293b 0%, #475569 50%, #64748b 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
   margin: 0;
   font-family: 'Playfair Display', serif;
+  color: #1e293b;
 }
 
 .commentsIcon {
@@ -89,7 +84,6 @@
   font-weight: 700;
   font-size: 1.1rem;
   box-shadow: 0 6px 20px rgba(59, 130, 246, 0.3);
-  animation: countBounce 2s ease-in-out infinite;
   min-width: 60px;
   text-align: center;
 }
@@ -133,6 +127,8 @@
   transform: scaleX(0);
   transition: transform 0.4s ease;
   border-radius: 28px 28px 0 0;
+  /* Bande décorative retirée (audit) */
+  display: none;
 }
 
 .comment:hover::before {
@@ -221,14 +217,11 @@
 .userName {
   font-weight: 800;
   font-size: 1.25rem;
-  background: linear-gradient(135deg, #1e293b 0%, #475569 50%, #64748b 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
   display: flex;
   align-items: center;
   gap: 12px;
   margin-bottom: 6px;
+  color: #1e293b;
 }
 
 .verifiedBadge {
@@ -525,6 +518,8 @@
   height: 4px;
   background: linear-gradient(90deg, #ff6b35, #3b82f6, #10b981);
   border-radius: 24px 24px 0 0;
+  /* Bande décorative retirée (audit) */
+  display: none;
 }
 
 .commentTextarea {

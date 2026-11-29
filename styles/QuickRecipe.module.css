@@ -37,10 +37,7 @@
   font-weight: 800;
   color: #1e293b;
   margin-bottom: 1.5rem;
-  background: linear-gradient(135deg, #3b82f6, #10b981);
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: #1d4ed8;
 }
 
 .stepsList {
