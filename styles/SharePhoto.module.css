@@ -773,30 +773,6 @@
   }
 }
 
-/* Dark mode support */
-@media (prefers-color-scheme: dark) {
-  .container {
-    background: linear-gradient(135deg, #0f172a 0%, #1e293b 30%, #334155 100%);
-    color: #f1f5f9;
-  }
-  
-  .step {
-    background: rgba(30, 41, 59, 0.95);
-    border-color: rgba(71, 85, 105, 0.6);
-  }
-  
-  .input, .textarea, .select {
-    background: rgba(51, 65, 85, 0.8);
-    border-color: rgba(71, 85, 105, 0.8);
-    color: #f1f5f9;
-  }
-  
-  .section {
-    background: rgba(51, 65, 85, 0.8);
-    border-color: rgba(71, 85, 105, 0.6);
-  }
-}
-
 /* Animations d'entrée */
 .step {
   animation: slideInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1);

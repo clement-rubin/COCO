@@ -189,7 +189,7 @@ export default function Presentation() {
             </div>
             
             <div>
-              <p style={{
+              <p className="landing-logo" style={{
                 margin: 0,
                 fontFamily: "'Plus Jakarta Sans', sans-serif",
                 lineHeight: 1.2,
@@ -202,7 +202,7 @@ export default function Presentation() {
               }}>
                 COCO
               </p>
-              <p style={{
+              <p className="landing-tagline" style={{
                 margin: 0,
                 fontSize: '0.8rem',
                 color: '#6b7280',
@@ -213,13 +213,14 @@ export default function Presentation() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+          <div className="landing-header-actions" style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
             <button
               onClick={() => router.push('/auth')}
               style={{
                 background: 'transparent',
                 border: '2px solid #ff6b35',
-                color: '#ff6b35',
+                color: 'var(--brand-ink)',
+                whiteSpace: 'nowrap',
                 padding: '8px 16px',
                 borderRadius: '12px',
                 fontWeight: '600',
@@ -232,7 +233,7 @@ export default function Presentation() {
               }}
               onMouseLeave={(e) => {
                 e.target.style.background = 'transparent'
-                e.target.style.color = '#ff6b35'
+                e.target.style.color = 'var(--brand-ink)'
               }}
             >
               Se connecter
@@ -243,6 +244,7 @@ export default function Presentation() {
                 background: 'linear-gradient(135deg, #ff6b35, #f7931e)',
                 border: 'none',
                 color: 'white',
+                whiteSpace: 'nowrap',
                 padding: '10px 20px',
                 borderRadius: '12px',
                 fontWeight: '600',
@@ -673,8 +675,12 @@ export default function Presentation() {
                 background: 'none',
                 border: 'none',
                 color: 'inherit',
+                font: 'inherit',
                 cursor: 'pointer',
-                textDecoration: 'underline'
+                textDecoration: 'underline',
+                textUnderlineOffset: '3px',
+                minHeight: '44px',
+                padding: '10px 8px'
               }}
             >
               Se connecter
@@ -686,8 +692,12 @@ export default function Presentation() {
                 background: 'none',
                 border: 'none',
                 color: 'inherit',
+                font: 'inherit',
                 cursor: 'pointer',
-                textDecoration: 'underline'
+                textDecoration: 'underline',
+                textUnderlineOffset: '3px',
+                minHeight: '44px',
+                padding: '10px 8px'
               }}
             >
               S'inscrire
@@ -710,11 +720,11 @@ export default function Presentation() {
         
         @media (max-width: 768px) {
           h1 {
-            fontSize: '2.5rem !important';
+            font-size: 2.5rem !important;
           }
-          
+
           .hero-subtitle {
-            fontSize: '1.1rem !important';
+            font-size: 1.1rem !important;
           }
           
           .stats-grid {
@@ -732,7 +742,25 @@ export default function Presentation() {
         
         @media (max-width: 480px) {
           h1 {
-            fontSize: '2rem !important';
+            font-size: 2.25rem !important;
+          }
+
+          /* Header : tout tient sur une ligne à 375px */
+          .landing-tagline {
+            display: none !important;
+          }
+
+          .landing-header-actions {
+            gap: 8px !important;
+          }
+
+          .landing-logo {
+            font-size: 1.3rem !important;
+          }
+
+          .landing-header-actions button {
+            padding: 8px 12px !important;
+            font-size: 0.875rem !important;
           }
         }
       `}</style>

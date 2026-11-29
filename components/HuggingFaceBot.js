@@ -53,20 +53,22 @@ export default function HuggingFaceBot() {
   // Styles adaptatifs pour mobile/desktop
   const getButtonStyles = () => ({
     position: 'fixed',
-    bottom: isMobile ? '90px' : '100px',
-    right: isMobile ? '16px' : '20px',
-    width: isMobile ? '56px' : '60px',
-    height: isMobile ? '56px' : '60px',
+    // Au-dessus de la barre de navigation (≈88px), avec un peu d'air
+    bottom: isMobile ? '100px' : '108px',
+    right: isMobile ? '12px' : '20px',
+    // Plus discret : il recouvrait le texte des pages (48px reste une cible tactile confortable)
+    width: '48px',
+    height: '48px',
     borderRadius: '50%',
     background: 'linear-gradient(135deg, #FF6B35, #F7931E)',
-    border: 'none',
+    border: '2px solid #ffffff',
     cursor: 'pointer',
-    boxShadow: '0 8px 25px rgba(255, 107, 53, 0.4)',
+    boxShadow: '0 4px 14px rgba(255, 107, 53, 0.3)',
     zIndex: 999,
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontSize: isMobile ? '1.6rem' : '1.8rem',
+    fontSize: '1.35rem',
     color: 'white',
     transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
     transform: 'scale(1)',
@@ -110,7 +112,9 @@ export default function HuggingFaceBot() {
             e.target.style.boxShadow = '0 8px 25px rgba(255, 107, 53, 0.4)'
           }
         }}
-        title="🤖 Assistant IA - Chatbot automatisé de recettes"
+        title="Assistant IA de recettes"
+        aria-label={isOpen ? 'Fermer l’assistant IA de recettes' : 'Ouvrir l’assistant IA de recettes'}
+        aria-expanded={isOpen}
       >
         {isOpen ? (
           <div style={{

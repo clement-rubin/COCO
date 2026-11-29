@@ -7,6 +7,11 @@ import { logUserInteraction, logError, logInfo, logRecipeAction } from '../../ut
 import styles from '../../styles/RecipeDetail.module.css'
 import commentsStyles from '../../styles/SubmitRecipe.module.css'
 
+// Les recettes partagées en mode rapide n'ont ni temps, ni ingrédients, ni étapes
+const hasValue = (value) => value !== null && value !== undefined && String(value).trim() !== ''
+const hasItems = (list) =>
+  Array.isArray(list) && list.some((item) => (typeof item === 'string' ? item.trim() : item))
+
 export default function RecipeDetail() {
   const router = useRouter()
   const { id } = router.query
@@ -727,22 +732,27 @@ export default function RecipeDetail() {
       {/* Informations de la recette */}
       <div className={styles.recipeInfo}>
         <div className={styles.infoGrid}>
-          <div className={styles.infoItem}>
-            <span className={styles.infoIcon}>⏱️</span>
-            <div>
-              <span className={styles.infoLabel}>Préparation</span>
-              <span className={styles.infoValue}>{recipe.prepTime}</span>
+          {/* Les photos partagées en mode rapide n'ont pas de temps : on n'affiche pas de ligne vide */}
+          {hasValue(recipe.prepTime) && (
+            <div className={styles.infoItem}>
+              <span className={styles.infoIcon} aria-hidden="true">⏱️</span>
+              <div>
+                <span className={styles.infoLabel}>Préparation</span>
+                <span className={styles.infoValue}>{recipe.prepTime}</span>
+              </div>
             </div>
-          </div>
-          
-          <div className={styles.infoItem}>
-            <span className={styles.infoIcon}>🔥</span>
-            <div>
-              <span className={styles.infoLabel}>Cuisson</span>
-              <span className={styles.infoValue}>{recipe.cookTime}</span>
+          )}
+
+          {hasValue(recipe.cookTime) && (
+            <div className={styles.infoItem}>
+              <span className={styles.infoIcon} aria-hidden="true">🔥</span>
+              <div>
+                <span className={styles.infoLabel}>Cuisson</span>
+                <span className={styles.infoValue}>{recipe.cookTime}</span>
+              </div>
             </div>
-          </div>
-          
+          )}
+
           <div className={styles.infoItem}>
             <span className={styles.infoIcon}>👥</span>
             <div>
@@ -803,8 +813,14 @@ export default function RecipeDetail() {
           {/* Onglet Ingrédients */}
           {activeTab === 'ingredients' && (
             <div className={styles.ingredientsTab}>
+              {!hasItems(recipe.ingredients) && (
+                <div className={styles.noTips}>
+                  <span className={styles.noTipsIcon} aria-hidden="true">📷</span>
+                  <p>Pas de liste d’ingrédients : cette recette a été partagée en photo.</p>
+                </div>
+              )}
               <div className={styles.ingredientsList}>
-                {recipe.ingredients.map((ingredient, index) => (
+                {(recipe.ingredients || []).map((ingredient, index) => (
                   <div key={index} className={styles.ingredient}>
                     <span className={styles.ingredientBullet}>•</span>
                     <span className={styles.ingredientText}>
@@ -825,8 +841,14 @@ export default function RecipeDetail() {
           {/* Onglet Instructions */}
           {activeTab === 'instructions' && (
             <div className={styles.instructionsTab}>
+              {!hasItems(recipe.instructions) && (
+                <div className={styles.noTips}>
+                  <span className={styles.noTipsIcon} aria-hidden="true">📷</span>
+                  <p>Pas d’étapes détaillées : cette recette a été partagée en photo.</p>
+                </div>
+              )}
               <div className={styles.instructionsList}>
-                {recipe.instructions.map((instruction, index) => (
+                {(recipe.instructions || []).map((instruction, index) => (
                   <div key={index} className={styles.instructionStep}>
                     <div className={styles.stepNumber}>{instruction.step || index + 1}</div>
                     <div className={styles.stepContent}>

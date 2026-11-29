@@ -193,6 +193,47 @@
   border: 1px solid #e5e7eb;
 }
 
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 1.5rem;
+}
+
+.emptyPrimary,
+.emptySecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.emptyPrimary {
+  background: linear-gradient(135deg, #ff6b35, #f7931e);
+  color: #ffffff;
+}
+
+.emptyPrimary:hover {
+  color: #ffffff;
+  filter: brightness(0.96);
+}
+
+.emptySecondary {
+  border: 1px solid #fed7aa;
+  color: var(--brand-ink);
+  background: #ffffff;
+}
+
+.emptySecondary:hover {
+  color: var(--brand-ink);
+  background: #fff7ed;
+}
+
 @media (max-width: 720px) {
   .progressHeader {
     flex-direction: column;

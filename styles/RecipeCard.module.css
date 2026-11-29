@@ -425,35 +425,6 @@
   }
 }
 
-/* Dark mode support pour les nouveaux éléments */
-@media (prefers-color-scheme: dark) {
-  .compactAuthor {
-    color: #d1d5db;
-  }
-  
-  .authorName {
-    color: #f9fafb;
-  }
-  
-  .compactDate {
-    color: #9ca3af;
-  }
-  
-  .categoryChip {
-    background: rgba(31, 41, 55, 0.8);
-    color: #d1d5db;
-  }
-  
-  .viewToggleBtn {
-    background: rgba(31, 41, 55, 0.95);
-    color: #f9fafb;
-  }
-  
-  .viewToggleBtn:hover {
-    background: rgba(31, 41, 55, 1);
-  }
-}
-
 /* High contrast mode */
 @media (prefers-contrast: high) {
   .card {

@@ -142,6 +142,9 @@
 html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
+  /* App en thème clair uniquement : les 4 modules qui avaient un bloc
+     sombre isolé (cartes sombres sur pages claires) ont été alignés. */
+  color-scheme: light;
 }
 
 /* Focus clavier visible partout. Les modules CSS font souvent
@@ -165,6 +168,32 @@ select:focus-visible,
 ::selection {
   background: rgba(255, 107, 53, 0.22);
   color: inherit;
+}
+
+/* Mouvement réduit : ~180 animations infinies dans l'app, couvertes
+   jusqu'ici par 6 fichiers seulement. On ne coupe pas tout (le retour
+   d'état doit rester) : les boucles décoratives jouent une seule fois,
+   les transitions deviennent brèves, les spinners tournent lentement. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.12s !important;
+    scroll-behavior: auto !important;
+  }
+
+  [class*="pinner"],
+  [class*="pinner"]::before,
+  [class*="pinner"]::after,
+  [style*="animation: spin"] {
+    animation-iteration-count: infinite !important;
+    animation-duration: 1.8s !important;
+  }
 }
 
 body {
