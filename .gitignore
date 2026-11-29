@@ -21,3 +21,6 @@ yarn-error.log*
 .DS_Store
 *.pem
 .vercel
+
+# Strix security scan output (contains live vulnerability findings, keep out of source control)
+strix_runs/
