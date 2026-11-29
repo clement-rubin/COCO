@@ -364,6 +364,12 @@ function AppContent({ Component, pageProps }) {
 
   const isHomePage = router.pathname === '/'
 
+  // Écrans où le bouton IA masquait l'action principale (formulaires d'auth, landing)
+  const BOT_HIDDEN_ROUTES = ['/presentation', '/login', '/signin', '/signup', '/register', '/forgot-password', '/auth']
+  const hideBot = BOT_HIDDEN_ROUTES.some(
+    (route) => router.pathname === route || router.pathname.startsWith(`${route}/`)
+  )
+
   const handleShare = async () => {
     if (!user) {
       router.push('/login?redirect=' + encodeURIComponent('/share-photo'))
@@ -427,7 +433,7 @@ function AppContent({ Component, pageProps }) {
           <div className="home-notification-dock">
             <NotificationCenter />
           </div>
-        ) : (
+        ) : !hideBot && (
           <HuggingFaceBot />
         )}
         

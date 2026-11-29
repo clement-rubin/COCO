@@ -605,40 +605,6 @@
   }
 }
 
-/* Dark mode support */
-@media (prefers-color-scheme: dark) {
-  .container {
-    background: linear-gradient(135deg, #1e293b 0%, #334155 50%, #475569 100%);
-    color: #f1f5f9;
-  }
-
-  .header {
-    background: #334155;
-    border: 1px solid #475569;
-  }
-
-  .header h1 {
-    color: #f1f5f9;
-  }
-
-  .emptyState {
-    background: #334155;
-    border: 1px solid #475569;
-  }
-
-  .emptyState h3 {
-    color: #f1f5f9;
-  }
-
-  .emptyState p {
-    color: #cbd5e1;
-  }
-
-  .loadingContainer p {
-    color: #cbd5e1;
-  }
-}
-
 /* Scrollbar personnalisé pour les logs */
 .logsActions::-webkit-scrollbar {
   width: 6px;

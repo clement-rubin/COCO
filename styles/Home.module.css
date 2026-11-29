@@ -559,39 +559,6 @@
   }
 }
 
-/* Dark mode support */
-@media (prefers-color-scheme: dark) {
-  .header {
-    background: rgba(30, 41, 59, 0.9);
-    color: white;
-  }
-  
-  .heroSection {
-    background: linear-gradient(135deg, rgba(30, 41, 59, 0.9) 0%, rgba(51, 65, 85, 0.8) 100%);
-  }
-  
-  .heroTitle {
-    color: white;
-  }
-  
-  .heroDescription {
-    color: #94a3b8;
-  }
-  
-  .quickActionCard {
-    background: rgba(30, 41, 59, 0.9);
-    border-color: rgba(71, 85, 105, 0.5);
-  }
-  
-  .quickActionTitle {
-    color: white;
-  }
-  
-  .quickActionDesc {
-    color: #94a3b8;
-  }
-}
-
 /* Accessibility improvements */
 @media (prefers-reduced-motion: reduce) {
   * {

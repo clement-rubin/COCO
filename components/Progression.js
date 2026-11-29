@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
 import { getUserStatsComplete } from '../utils/profileUtils'
 import { getUserTrophies } from '../utils/trophyUtils'
 import styles from '../styles/ProgressionSimple.module.css'
@@ -148,6 +149,14 @@ export default function Progression({ user }) {
         <div className={styles.emptyState}>
           <h1>Progression</h1>
           <p>Connectez-vous pour suivre votre XP, vos niveaux et votre progression.</p>
+          <div className={styles.emptyActions}>
+            <Link href="/login?redirect=%2Fprogression" className={styles.emptyPrimary}>
+              Se connecter
+            </Link>
+            <Link href="/signup" className={styles.emptySecondary}>
+              Créer un compte
+            </Link>
+          </div>
         </div>
       </section>
     )
