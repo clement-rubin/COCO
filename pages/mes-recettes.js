@@ -293,7 +293,7 @@ export default function MesRecettes() {
   return (
     <div style={{
       minHeight: '100vh',
-      background: 'linear-gradient(135deg, #fef3e2 0%, #fff5e6 50%, #fef7ed 100%)',
+      background: 'var(--bg-secondary)',
       position: 'relative',
       overflow: 'hidden'
     }}>
@@ -302,392 +302,43 @@ export default function MesRecettes() {
         <meta name="description" content="Toutes mes recettes sur COCO" />
       </Head>
 
-      {/* Particules de fond animées */}
-      <div style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        width: '100%',
-        height: '100%',
-        pointerEvents: 'none',
-        zIndex: 0
-      }}>
-        {[...Array(12)].map((_, i) => (
-          <div
-            key={i}
+      {/* En-tête compact : titre et action principale (les compteurs sont dans les filtres).
+          (Avant : particules, logo 3D, dégradés animés et cartes géantes, en vert,
+          qui repoussaient la première recette à ~2000px.) */}
+      <section style={{ maxWidth: '900px', margin: '0 auto', padding: '24px 20px 16px', position: 'relative', zIndex: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 'clamp(1.6rem, 5vw, 2.1rem)', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
+              Mes recettes
+            </h1>
+            <p style={{ margin: '4px 0 0', color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
+              {recipes.length} recette{recipes.length > 1 ? 's' : ''} partagée{recipes.length > 1 ? 's' : ''}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => router.push('/submit-recipe')}
             style={{
-              position: 'absolute',
-              width: `${Math.random() * 100 + 50}px`,
-              height: `${Math.random() * 100 + 50}px`,
-              background: `radial-gradient(circle, ${
-                i % 3 === 0 ? '#10b98150' : 
-                i % 3 === 1 ? '#f59e0b50' : '#8b5cf650'
-              } 0%, transparent 70%)`,
-              borderRadius: '50%',
-              top: `${Math.random() * 100}%`,
-              left: `${Math.random() * 100}%`,
-              animation: `floatParticle ${10 + Math.random() * 10}s ease-in-out infinite`,
-              animationDelay: `${Math.random() * 5}s`
+              background: 'linear-gradient(135deg, #ff6b35, #f7931e)',
+              color: '#ffffff',
+              border: 'none',
+              padding: '12px 18px',
+              minHeight: '44px',
+              borderRadius: '12px',
+              fontWeight: 700,
+              fontSize: '0.95rem',
+              cursor: 'pointer',
+              boxShadow: '0 4px 14px rgba(255, 107, 53, 0.3)'
             }}
-          />
-        ))}
-      </div>
-
-      {/* Hero section ultra-moderne */}
-      <section style={{
-        background: 'linear-gradient(135deg, rgba(254, 243, 226, 0.95) 0%, rgba(255, 245, 230, 0.98) 50%, rgba(254, 247, 237, 0.95) 100%)',
-        backdropFilter: 'blur(20px)',
-        padding: '80px 0 60px 0',
-        position: 'relative',
-        overflow: 'hidden',
-        marginBottom: '0',
-        borderRadius: '0 0 40px 40px',
-        zIndex: 1
-      }}>
-        {/* Effets de lumière en arrière-plan */}
-        <div style={{
-          position: 'absolute',
-          top: '-50%',
-          left: '-50%',
-          width: '200%',
-          height: '200%',
-          background: 'conic-gradient(from 0deg at 50% 50%, transparent 0deg, rgba(16, 185, 129, 0.1) 90deg, transparent 180deg, rgba(245, 158, 11, 0.1) 270deg, transparent 360deg)',
-          animation: 'slowRotate 60s linear infinite'
-        }} />
-
-        <div style={{
-          maxWidth: '1200px',
-          margin: '0 auto',
-          padding: '0 24px',
-          textAlign: 'center',
-          position: 'relative',
-          zIndex: 2
-        }}>
-          {/* Logo COCO avec effets 3D */}
-          <div style={{
-            width: '100px',
-            height: '100px',
-            background: 'linear-gradient(145deg, #10b981, #34d399, #059669)',
-            borderRadius: '28px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '3rem',
-            margin: '0 auto 32px',
-            boxShadow: `
-              0 20px 40px rgba(16, 185, 129, 0.3),
-              0 10px 20px rgba(16, 185, 129, 0.2),
-              inset 0 2px 0 rgba(255, 255, 255, 0.4),
-              inset 0 -2px 0 rgba(0, 0, 0, 0.1)
-            `,
-            border: '4px solid rgba(255, 255, 255, 0.9)',
-            animation: 'logoFloat3D 4s ease-in-out infinite',
-            position: 'relative',
-            overflow: 'hidden'
-          }}>
-            👨‍🍳
-            {/* Effet de brillance qui traverse */}
-            <div style={{
-              position: 'absolute',
-              top: '-50%',
-              left: '-50%',
-              width: '200%',
-              height: '200%',
-              background: 'linear-gradient(45deg, transparent 30%, rgba(255, 255, 255, 0.3) 50%, transparent 70%)',
-              transform: 'rotate(45deg)',
-              animation: 'shine3D 3s ease-in-out infinite'
-            }} />
-          </div>
-
-          {/* Titre avec effet de dégradé animé */}
-          <h1 style={{
-            fontSize: 'clamp(2.5rem, 5vw, 4rem)',
-            fontWeight: '900',
-            margin: '0 0 20px 0',
-            background: 'linear-gradient(135deg, #10b981 0%, #059669 25%, #34d399 50%, #10b981 75%, #059669 100%)',
-            backgroundSize: '300% 300%',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-            backgroundClip: 'text',
-            letterSpacing: '-0.03em',
-            animation: 'gradientShift 6s ease-in-out infinite',
-            textShadow: '0 4px 8px rgba(16, 185, 129, 0.2)',
-            position: 'relative'
-          }}>
-            Mes Recettes COCO
-            {/* Effet de lueur */}
-            <div style={{
-              position: 'absolute',
-              top: '50%',
-              left: '50%',
-              transform: 'translate(-50%, -50%)',
-              width: '100%',
-              height: '100%',
-              background: 'linear-gradient(135deg, #10b981, #059669)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              filter: 'blur(2px)',
-              opacity: 0.3,
-              zIndex: -1
-            }} />
-          </h1>
-
-          {/* Sous-titre animé */}
-          <p style={{
-            fontSize: 'clamp(1rem, 2.5vw, 1.3rem)',
-            color: '#059669',
-            margin: '0 0 40px 0',
-            fontWeight: '600',
-            animation: 'fadeInUp 1s ease-out 0.5s both',
-            textShadow: '0 2px 4px rgba(0, 0, 0, 0.1)'
-          }}>
-            <span style={{
-              background: 'linear-gradient(90deg, #10b981, #f59e0b, #8b5cf6, #10b981)',
-              backgroundSize: '200% 200%',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              animation: 'rainbowText 4s ease-in-out infinite'
-            }}>
-              Votre collection personnelle de délices culinaires
-            </span>
-          </p>
-
-          {/* Statistiques avec design card moderne */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-            gap: '24px',
-            marginBottom: '40px',
-            maxWidth: '600px',
-            margin: '0 auto 40px'
-          }}>
-            {[
-              {
-                number: recipes.length, 
-                label: 'Recettes', 
-                icon: '🍽️', 
-                color: '#10b981',
-                gradient: 'linear-gradient(145deg, #10b981, #34d399)'
-              },
-              { 
-                number: getFilteredRecipes().filter(r => r.form_mode === 'quick').length, 
-                label: 'Express', 
-                icon: '⚡', 
-                color: '#f59e0b',
-                gradient: 'linear-gradient(145deg, #f59e0b, #fbbf24)'
-              },
-              { 
-                number: getFilteredRecipes().filter(r => r.form_mode === 'complete').length, 
-                label: 'Complètes', 
-                icon: '🍳', 
-                color: '#8b5cf6',
-                gradient: 'linear-gradient(145deg, #8b5cf6, #a78bfa)'
-              }
-            ].map((stat, index) => (
-              <div 
-                key={index} 
-                style={{
-                  background: 'rgba(255, 255, 255, 0.95)',
-                  backdropFilter: 'blur(20px)',
-                  padding: '28px 20px',
-                  borderRadius: '24px',
-                  border: `2px solid ${stat.color}30`,
-                  animation: `cardFloat 0.8s ease-out ${index * 0.2}s both`,
-                  boxShadow: `
-                    0 8px 32px rgba(0, 0, 0, 0.1),
-                    0 4px 16px rgba(0, 0, 0, 0.05),
-                    inset 0 1px 0 rgba(255, 255, 255, 0.8)
-                  `,
-                  transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
-                  cursor: 'pointer',
-                  position: 'relative',
-                  overflow: 'hidden'
-                }}
-                onMouseEnter={(e) => {
-                  e.target.style.transform = 'translateY(-12px) scale(1.05)'
-                  e.target.style.boxShadow = `
-                    0 20px 60px rgba(0, 0, 0, 0.15),
-                    0 8px 30px rgba(0, 0, 0, 0.1),
-                    inset 0 1px 0 rgba(255, 255, 255, 0.9)
-                  `
-                  e.target.style.borderColor = `${stat.color}60`
-                }}
-                onMouseLeave={(e) => {
-                  e.target.style.transform = 'translateY(0) scale(1)'
-                  e.target.style.boxShadow = `
-                    0 8px 32px rgba(0, 0, 0, 0.1),
-                    0 4px 16px rgba(0, 0, 0, 0.05),
-                    inset 0 1px 0 rgba(255, 255, 255, 0.8)
-                  `
-                  e.target.style.borderColor = `${stat.color}30`
-                }}
-              >
-                {/* Effet de particules dans la carte */}
-                <div style={{
-                  position: 'absolute',
-                  top: '10px',
-                  right: '10px',
-                  width: '8px',
-                  height: '8px',
-                  background: stat.gradient,
-                  borderRadius: '50%',
-                  animation: `pulse3D 2s ease-in-out infinite ${index * 0.5}s`
-                }} />
-                
-                <div style={{ 
-                  fontSize: '2.5rem', 
-                  marginBottom: '12px',
-                  filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.1))'
-                }}>
-                  {stat.icon}
-                </div>
-                <div style={{
-                  fontSize: '2.5rem',
-                  fontWeight: '900',
-                  background: stat.gradient,
-                  WebkitBackgroundClip: 'text',
-                  WebkitTextFillColor: 'transparent',
-                  marginBottom: '8px',
-                  lineHeight: '1'
-                }}>
-                  {stat.number}
-                </div>
-                <div style={{
-                  fontSize: '0.95rem',
-                  color: '#64748b',
-                  fontWeight: '700',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.5px'
-                }}>
-                  {stat.label}
-                </div>
-                
-                {/* Effet de brillance au survol */}
-                <div style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: '-100%',
-                  width: '100%',
-                  height: '100%',
-                  background: 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent)',
-                  transition: 'left 0.6s ease'
-                }} className="shine-effect" />
-              </div>
-            ))}
-          </div>
-
-          {/* Actions rapides avec design moderne */}
-          <div style={{
-            display: 'flex',
-            gap: '20px',
-            justifyContent: 'center',
-            flexWrap: 'wrap',
-            animation: 'fadeInUp 1s ease-out 1s both'
-          }}>
-            <button
-              onClick={() => router.push('/submit-recipe')}
-              style={{
-                background: 'linear-gradient(145deg, #10b981, #059669)',
-                color: 'white',
-                border: 'none',
-                padding: '18px 36px',
-                borderRadius: '20px',
-                fontWeight: '800',
-                fontSize: '1.1rem',
-                cursor: 'pointer',
-                transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
-                boxShadow: `
-                  0 12px 32px rgba(16, 185, 129, 0.4),
-                  0 6px 16px rgba(16, 185, 129, 0.2),
-                  inset 0 2px 0 rgba(255, 255, 255, 0.3)
-                `,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                position: 'relative',
-                overflow: 'hidden'
-              }}
-              onMouseEnter={(e) => {
-                e.target.style.transform = 'translateY(-6px) scale(1.05)'
-                e.target.style.boxShadow = `
-                  0 20px 50px rgba(16, 185, 129, 0.5),
-                  0 10px 25px rgba(16, 185, 129, 0.3),
-                  inset 0 2px 0 rgba(255, 255, 255, 0.4)
-                `
-              }}
-              onMouseLeave={(e) => {
-                e.target.style.transform = 'translateY(0) scale(1)'
-                e.target.style.boxShadow = `
-                  0 12px 32px rgba(16, 185, 129, 0.4),
-                  0 6px 16px rgba(16, 185, 129, 0.2),
-                  inset 0 2px 0 rgba(255, 255, 255, 0.3)
-                `
-              }}
-            >
-              <span style={{ 
-                fontSize: '1.4rem',
-                animation: 'sparkle 2s ease-in-out infinite'
-              }}>✨</span>
-              Nouvelle Recette
-              
-              {/* Effet d'onde au clic */}
-              <div style={{
-                position: 'absolute',
-                top: '50%',
-                left: '50%',
-                width: '0',
-                height: '0',
-                background: 'rgba(255, 255, 255, 0.3)',
-                borderRadius: '50%',
-                transform: 'translate(-50%, -50%)',
-                transition: 'all 0.6s ease'
-              }} className="ripple-effect" />
-            </button>
-            
-            <button 
-              onClick={() => router.back()}
-              style={{
-                background: 'rgba(255, 255, 255, 0.95)',
-                color: '#6b7280',
-                border: '2px solid rgba(107, 114, 128, 0.2)',
-                padding: '18px 36px',
-                borderRadius: '20px',
-                fontWeight: '800',
-                fontSize: '1.1rem',
-                cursor: 'pointer',
-                transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
-                backdropFilter: 'blur(20px)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                boxShadow: `
-                  0 8px 24px rgba(0, 0, 0, 0.1),
-                  inset 0 1px 0 rgba(255, 255, 255, 0.8)
-                `
-              }}
-              onMouseEnter={(e) => {
-                e.target.style.background = 'rgba(243, 244, 246, 0.95)'
-                e.target.style.transform = 'translateY(-6px)'
-                e.target.style.borderColor = 'rgba(107, 114, 128, 0.4)'
-                e.target.style.color = '#374151'
-              }}
-              onMouseLeave={(e) => {
-                e.target.style.background = 'rgba(255, 255, 255, 0.95)'
-                e.target.style.transform = 'translateY(0)'
-                e.target.style.borderColor = 'rgba(107, 114, 128, 0.2)'
-                e.target.style.color = '#6b7280'
-              }}
-            >
-              <span style={{ 
-                fontSize: '1.4rem',
-                transition: 'transform 0.3s ease'
-              }}>←</span>
-              Retour
-            </button>
-          </div>
+          >
+            + Nouvelle recette
+          </button>
         </div>
       </section>
 
+      {/* Outils de debug : jamais affichés aux utilisateurs en production */}
+      {process.env.NODE_ENV !== 'production' && (
+      <>
       {/* Section Logs avec design amélioré */}
       <div style={{ 
         maxWidth: '1200px', 
@@ -715,7 +366,7 @@ export default function MesRecettes() {
           }}
           onMouseEnter={(e) => {
             e.target.style.transform = 'translateY(-2px)'
-            e.target.style.borderColor = '#10b981'
+            e.target.style.borderColor = '#ff6b35'
           }}
           onMouseLeave={(e) => {
             e.target.style.transform = 'translateY(0)'
@@ -724,7 +375,7 @@ export default function MesRecettes() {
         >
           {showLogs ? '📋 Masquer Debug' : '📋 Debug & Logs'}
           <span style={{
-            background: debugLogs.length > 0 ? '#10b981' : '#6b7280',
+            background: debugLogs.length > 0 ? '#ff6b35' : '#6b7280',
             color: 'white',
             padding: '4px 8px',
             borderRadius: '10px',
@@ -788,508 +439,8 @@ export default function MesRecettes() {
           </div>
         )}
       </div>
-
-      {/* Section principale avec transition fluide améliorée */}
-      <div style={{
-        maxWidth: '1200px',
-        margin: '0 auto',
-        background: 'rgba(255, 255, 255, 0.98)',
-        backdropFilter: 'blur(20px)',
-        borderRadius: '32px 32px 0 0',
-        boxShadow: `
-          0 -20px 60px rgba(0,0,0,0.15),
-          0 -8px 30px rgba(0,0,0,0.1),
-          inset 0 1px 0 rgba(255, 255, 255, 0.9)
-        `,
-        overflow: 'hidden',
-        position: 'relative',
-        zIndex: 2,
-        minHeight: '70vh',
-        border: '1px solid rgba(255, 255, 255, 0.5)'
-      }}>
-        {/* Filtres redessinés avec effets glassmorphism */}
-        <nav style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 10,
-          background: 'rgba(255,255,255,0.95)',
-          backdropFilter: 'blur(25px)',
-          borderBottom: '1px solid rgba(0, 0, 0, 0.05)',
-          padding: '32px 32px 24px'
-        }}>
-          <div style={{
-            display: 'flex',
-            justifyContent: 'center',
-            gap: '16px',
-            flexWrap: 'wrap'
-          }}>
-            {[ 
-              { key: 'all', label: 'Toutes', icon: '📋', count: recipes.length, color: '#6366f1' },
-              { key: 'quick', label: 'Express', icon: '⚡', count: recipes.filter(r => r.form_mode === 'quick' || r.category === 'Photo partagée').length, color: '#f59e0b' },
-              { key: 'complete', label: 'Complètes', icon: '🍳', count: recipes.filter(r => r.form_mode === 'complete' || (r.form_mode !== 'quick' && r.category !== 'Photo partagée')).length, color: '#10b981' }
-            ].map((filterOption) => (
-              <button
-                key={filterOption.key}
-                onClick={() => setFilter(filterOption.key)}
-                style={{
-                  position: 'relative',
-                  padding: '16px 28px',
-                  borderRadius: '20px',
-                  fontWeight: '800',
-                  fontSize: '1rem',
-                  color: filter === filterOption.key ? 'white' : '#374151',
-                  background: filter === filterOption.key 
-                    ? `linear-gradient(145deg, ${filterOption.color}, ${filterOption.color}cc)` 
-                    : 'rgba(255, 255, 255, 0.8)',
-                  border: filter === filterOption.key 
-                    ? `2px solid ${filterOption.color}` 
-                    : '2px solid rgba(0, 0, 0, 0.05)',
-                  cursor: 'pointer',
-                  transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  minWidth: '160px',
-                  justifyContent: 'center',
-                  boxShadow: filter === filterOption.key 
-                    ? `0 8px 32px ${filterOption.color}40, 0 4px 16px ${filterOption.color}20` 
-                    : '0 4px 16px rgba(0, 0, 0, 0.05)',
-                  backdropFilter: 'blur(10px)',
-                  overflow: 'hidden'
-                }}
-                onMouseEnter={(e) => {
-                  if (filter !== filterOption.key) {
-                    e.target.style.borderColor = `${filterOption.color}60`
-                    e.target.style.transform = 'translateY(-4px) scale(1.02)'
-                    e.target.style.boxShadow = `0 12px 40px ${filterOption.color}30`
-                    e.target.style.background = `linear-gradient(145deg, ${filterOption.color}20, rgba(255, 255, 255, 0.9))`
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (filter !== filterOption.key) {
-                    e.target.style.borderColor = 'rgba(0, 0, 0, 0.05)'
-                    e.target.style.transform = 'translateY(0) scale(1)'
-                    e.target.style.boxShadow = '0 4px 16px rgba(0, 0, 0, 0.05)'
-                    e.target.style.background = 'rgba(255, 255, 255, 0.8)'
-                  }
-                }}
-              >
-                {/* Effet de particules dans le bouton actif */}
-                {filter === filterOption.key && (
-                  <div style={{
-                    position: 'absolute',
-                    top: '8px',
-                    right: '8px',
-                    width: '6px',
-                    height: '6px',
-                    background: 'rgba(255, 255, 255, 0.8)',
-                    borderRadius: '50%',
-                    animation: 'pulse3D 1.5s ease-in-out infinite'
-                  }} />
-                )}
-                
-                <span style={{ 
-                  fontSize: '1.3rem',
-                  filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))'
-                }}>
-                  {filterOption.icon}
-                </span>
-                <span>{filterOption.label}</span>
-                <span style={{
-                  background: filter === filterOption.key 
-                    ? 'rgba(255, 255, 255, 0.3)' 
-                    : filterOption.color,
-                  color: filter === filterOption.key ? 'white' : 'white',
-                  padding: '4px 12px',
-                  borderRadius: '12px',
-                  fontSize: '0.85rem',
-                  fontWeight: '900',
-                  marginLeft: '8px',
-                  boxShadow: filter === filterOption.key 
-                    ? 'inset 0 2px 4px rgba(0,0,0,0.1)' 
-                    : `0 2px 8px ${filterOption.color}40`
-                }}>
-                  {filterOption.count}
-                </span>
-              </button>
-            ))}
-          </div>
-        </nav>
-
-        {/* Contenu principal amélioré */}
-        <main style={{ padding: '40px 32px 60px' }}>
-          {loading ? (
-            <div style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              minHeight: '400px',
-              textAlign: 'center'
-            }}>
-              <div style={{
-                width: '80px',
-                height: '80px',
-                background: 'conic-gradient(from 0deg, #10b981, #f59e0b, #8b5cf6, #10b981)',
-                borderRadius: '50%',
-                animation: 'modernSpin 2s linear infinite',
-                marginBottom: '32px',
-                position: 'relative'
-              }}>
-                <div style={{
-                  position: 'absolute',
-                  top: '8px',
-                  left: '8px',
-                  width: '64px',
-                  height: '64px',
-                  background: 'white',
-                  borderRadius: '50%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '1.5rem'
-                }}>
-                  👨‍🍳
-                </div>
-              </div>
-              <h3 style={{
-                color: '#1f2937',
-                fontSize: '1.5rem',
-                fontWeight: '800',
-                margin: '0 0 12px 0',
-                background: 'linear-gradient(135deg, #10b981, #059669)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent'
-              }}>
-                Chargement de vos recettes...
-              </h3>
-              <p style={{
-                color: '#6b7280',
-                margin: 0,
-                fontSize: '1.1rem'
-              }}>
-                Préparation de vos délicieuses créations
-              </p>
-            </div>
-          ) : error ? (
-            // Enhanced error state
-            <div style={{
-              background: 'linear-gradient(135deg, #fef2f2, #fee2e2)',
-              border: '2px solid #ef4444',
-              borderRadius: '24px',
-              padding: '40px',
-              textAlign: 'center',
-              color: '#dc2626',
-              maxWidth: '500px',
-              margin: '40px auto'
-            }}>
-              <div style={{ fontSize: '2rem', marginBottom: '12px' }}>⚠️</div>
-              <h3 style={{ margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '600' }}>
-                Erreur de chargement
-              </h3>
-              <p style={{ margin: '0 0 16px 0' }}>{error}</p>
-              <button
-                onClick={() => {loadUserRecipes(); loadParticipationStatus();}}
-                style={{
-                  background: '#ef4444',
-                  color: 'white',
-                  border: 'none',
-                  padding: '10px 20px',
-                  borderRadius: '10px',
-                  cursor: 'pointer',
-                  fontWeight: '600',
-                  transition: 'all 0.3s ease'
-                }}
-                onMouseEnter={(e) => {
-                  e.target.style.background = '#dc2626'
-                  e.target.style.transform = 'translateY(-2px)'
-                }}
-                onMouseLeave={(e) => {
-                  e.target.style.background = '#ef4444'
-                  e.target.style.transform = 'translateY(0)'
-                }}
-              >
-                🔄 Réessayer
-              </button>
-            </div>
-          ) : recipes.length === 0 ? (
-            // Enhanced empty state
-            <div style={{
-              textAlign: 'center',
-              padding: '80px 40px',
-              background: 'linear-gradient(135deg, #f0f9ff, #e0f2fe)',
-              borderRadius: '32px',
-              border: '2px solid #0ea5e9',
-              maxWidth: '600px',
-              margin: '40px auto',
-              position: 'relative',
-              overflow: 'hidden'
-            }}>
-              <div style={{
-                position: 'relative',
-                marginBottom: '30px',
-                display: 'inline-block'
-              }}>
-                <div style={{
-                  fontSize: '4rem',
-                  marginBottom: '16px',
-                  animation: 'float 3s ease-in-out infinite'
-                }}>
-                  👨‍🍳
-                </div>
-                
-                {/* Bulles d'inspiration */}
-                <div style={{
-                  position: 'absolute',
-                  top: '10px',
-                  left: '-20px',
-                  fontSize: '1.5rem',
-                  animation: 'bubble 4s ease-in-out infinite'
-                }}>
-                  🍽️
-                </div>
-                <div style={{
-                  position: 'absolute',
-                  top: '20px',
-                  right: '-15px',
-                  fontSize: '1.2rem',
-                  animation: 'bubble 4s ease-in-out infinite 1s'
-                }}>
-                  ✨
-                </div>
-                <div style={{
-                  position: 'absolute',
-                  bottom: '10px',
-                  left: '10px',
-                  fontSize: '1.3rem',
-                  animation: 'bubble 4s ease-in-out infinite 2s'
-                }}>
-                  🥘
-                </div>
-              </div>
-              
-              <h3 style={{
-                color: '#0369a1',
-                fontSize: '1.8rem',
-                fontWeight: '800',
-                margin: '0 0 16px 0'
-              }}>
-                Votre livre de recettes vous attend !
-              </h3>
-              
-              <p style={{
-                color: '#0284c7',
-                fontSize: '1.1rem',
-                lineHeight: '1.6',
-                margin: '0 0 32px 0',
-                fontWeight: '500'
-              }}>
-                Créez votre première recette et rejoignez notre communauté de passionnés de cuisine. 
-                Chaque chef a commencé par un premier plat !
-              </p>
-              
-              <button 
-                onClick={() => router.push('/submit-recipe')}
-                style={{
-                  background: 'linear-gradient(135deg, #10b981, #059669)',
-                  color: 'white',
-                  border: 'none',
-                  padding: '16px 32px',
-                  borderRadius: '16px',
-                  cursor: 'pointer',
-                  fontWeight: '800',
-                  fontSize: '1.1rem',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                  transition: 'all 0.3s ease',
-                  boxShadow: '0 8px 25px rgba(16, 185, 129, 0.4)'
-                }}
-                onMouseEnter={(e) => {
-                  e.target.style.transform = 'translateY(-3px) scale(1.02)'
-                  e.target.style.boxShadow = '0 12px 35px rgba(16, 185, 129, 0.5)'
-                }}
-                onMouseLeave={(e) => {
-                  e.target.style.transform = 'translateY(0) scale(1)'
-                  e.target.style.boxShadow = '0 8px 25px rgba(16, 185, 129, 0.4)'
-                }}
-              >
-                <span style={{ fontSize: '1.3rem' }}>✨</span>
-                Créer ma première recette
-              </button>
-            </div>
-          ) : (
-            <>
-              {/* Enhanced results header */}
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '40px',
-                padding: '0 8px'
-              }}>
-                <div>
-                  <h2 style={{
-                    margin: '0 0 8px 0',
-                    color: '#1f2937',
-                    fontSize: '1.8rem',
-                    fontWeight: '800'
-                  }}>
-                    {filter === 'all' ? 'Toutes vos recettes' :
-                     filter === 'quick' ? 'Recettes express' : 'Recettes complètes'}
-                  </h2>
-                  <p style={{
-                    margin: 0,
-                    color: '#6b7280',
-                    fontSize: '1rem'
-                  }}>
-                    {getFilteredRecipes().length} recette{getFilteredRecipes().length > 1 ? 's' : ''} trouvée{getFilteredRecipes().length > 1 ? 's' : ''}
-                  </p>
-                </div>
-                
-                <button
-                  onClick={() => router.push('/submit-recipe')}
-                  style={{
-                    background: 'linear-gradient(135deg, #10b981, #059669)',
-                    color: 'white',
-                    border: 'none',
-                    padding: '14px 24px',
-                    borderRadius: '14px',
-                    cursor: 'pointer',
-                    fontWeight: '700',
-                    fontSize: '1rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    transition: 'all 0.3s ease',
-                    boxShadow: '0 6px 20px rgba(16, 185, 129, 0.3)'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.target.style.transform = 'translateY(-2px)'
-                    e.target.style.boxShadow = '0 8px 25px rgba(16, 185, 129, 0.4)'
-                  }}
-                  onMouseLeave={(e) => {
-                    e.target.style.transform = 'translateY(0)'
-                    e.target.style.boxShadow = '0 6px 20px rgba(16, 185, 129, 0.3)'
-                  }}
-                >
-                  <span style={{ fontSize: '1.2rem' }}>+</span>
-                  Nouvelle
-                </button>
-              </div>
-
-              {/* Grille de recettes avec design amélioré */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-                gap: '32px',
-                marginBottom: '60px'
-              }}>
-                {getFilteredRecipes().map((recipe, index) => (
-                  <div
-                    key={recipe.id}
-                    style={{
-                      position: 'relative',
-                      background: 'rgba(255, 255, 255, 0.95)',
-                      backdropFilter: 'blur(20px)',
-                      borderRadius: '28px',
-                      boxShadow: `
-                        0 12px 40px rgba(0, 0, 0, 0.12),
-                        0 6px 20px rgba(0, 0, 0, 0.08),
-                        inset 0 1px 0 rgba(255, 255, 255, 0.9)
-                      `,
-                      border: '1px solid rgba(255, 255, 255, 0.5)',
-                      overflow: 'hidden',
-                      transition: 'all 0.5s cubic-bezier(0.4, 0, 0.2, 1)',
-                      animation: `cardSlideIn 0.8s ease-out ${index * 0.1}s both`,
-                      cursor: 'pointer'
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.transform = 'translateY(-16px) rotateX(5deg) rotateY(2deg)'
-                      e.currentTarget.style.boxShadow = `
-                        0 25px 60px rgba(0, 0, 0, 0.2),
-                        0 12px 30px rgba(0, 0, 0, 0.1),
-                        0 6px 15px rgba(16, 185, 129, 0.1),
-                        inset 0 1px 0 rgba(255, 255, 255, 1)
-                      `
-                      // Effet de brillance
-                      const shine = e.currentTarget.querySelector('.card-shine')
-                      if (shine) shine.style.left = '100%'
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.transform = 'translateY(0) rotateX(0deg) rotateY(0deg)'
-                      e.currentTarget.style.boxShadow = `
-                        0 12px 40px rgba(0, 0, 0, 0.12),
-                        0 6px 20px rgba(0, 0, 0, 0.08),
-                        inset 0 1px 0 rgba(255, 255, 255, 0.9)
-                      `
-                      // Reset brillance
-                      const shine = e.currentTarget.querySelector('.card-shine')
-                      if (shine) shine.style.left = '-100%'
-                    }}
-                  >
-                    {/* Effet de brillance qui traverse */}
-                    <div 
-                      className="card-shine"
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        left: '-100%',
-                        width: '100%',
-                        height: '100%',
-                        background: 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent)',
-                        transition: 'left 0.8s ease',
-                        zIndex: 1,
-                        pointerEvents: 'none'
-                      }}
-                    />
-
-                    {/* Badge de type de recette amélioré */}
-                    <div style={{
-                      position: 'absolute',
-                      top: '20px',
-                      right: '20px',
-                      background: recipe.form_mode === 'quick' 
-                        ? 'linear-gradient(145deg, #f59e0b, #d97706)'
-                        : 'linear-gradient(145deg, #10b981, #059669)',
-                      color: 'white',
-                      padding: '8px 16px',
-                      borderRadius: '16px',
-                      fontSize: '0.8rem',
-                      fontWeight: '800',
-                      zIndex: 3,
-                      boxShadow: `
-                        0 6px 20px rgba(0, 0, 0, 0.2),
-                        inset 0 1px 0 rgba(255, 255, 255, 0.3)
-                      `,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      backdropFilter: 'blur(10px)',
-                      border: '1px solid rgba(255, 255, 255, 0.2)'
-                    }}>
-                      <span style={{
-                        animation: recipe.form_mode === 'quick' ? 'sparkle 1.5s ease-in-out infinite' : 'none'
-                      }}>
-                        {recipe.form_mode === 'quick' ? '⚡' : '🍳'}
-                      </span>
-                      {recipe.form_mode === 'quick' ? 'Express' : 'Complète'}
-                    </div>
-
-                    {/* Contenu de la RecipeCard avec améliorations */}
-                    <RecipeCard 
-                      recipe={recipe} 
-                      isPhotoOnly={recipe.category === 'Photo partagée'}
-                      onEdit={() => handleEditRecipe(recipe.id)}
-                      onDelete={() => handleDeleteRecipe(recipe.id)}
-                    />
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </main>
-      </div>
+      </>
+      )}
 
       {/* Styles avec animations avancées */}
       <style jsx>{`
@@ -1637,28 +788,31 @@ export default function MesRecettes() {
         }}>
           <div style={{
             display: 'flex',
-            justifyContent: 'center',
-            gap: '12px',
+            justifyContent: 'flex-start',
+            gap: '8px',
             flexWrap: 'wrap'
           }}>
             {[
-              { key: 'all', label: 'Toutes', icon: '📋', count: recipes.length, color: '#6366f1' },
-              { key: 'quick', label: 'Express', icon: '⚡', count: recipes.filter(r => r.form_mode === 'quick' || r.category === 'Photo partagée').length, color: '#f59e0b' },
-              { key: 'complete', label: 'Complètes', icon: '🍳', count: recipes.filter(r => r.form_mode === 'complete' || (r.form_mode !== 'quick' && r.category !== 'Photo partagée')).length, color: '#10b981' }
+              { key: 'all', label: 'Toutes', icon: '📋', count: recipes.length, color: '#c2410c' },
+              { key: 'quick', label: 'Express', icon: '⚡', count: recipes.filter(r => r.form_mode === 'quick' || r.category === 'Photo partagée').length, color: '#b45309' },
+              { key: 'complete', label: 'Complètes', icon: '🍳', count: recipes.filter(r => r.form_mode === 'complete' || (r.form_mode !== 'quick' && r.category !== 'Photo partagée')).length, color: '#7c3aed' }
             ].map((filterOption) => (
               <button
                 key={filterOption.key}
                 onClick={() => setFilter(filterOption.key)}
                 style={{
                   position: 'relative',
-                  padding: '12px 20px',
-                  borderRadius: '16px',
+                  // Pastille compacte : texte foncé sur fond teinté (avant : texte de la
+                  // même couleur que son fond plein, illisible)
+                  padding: '8px 14px',
+                  minHeight: '40px',
+                  borderRadius: '999px',
                   fontWeight: '700',
-                  fontSize: '0.95rem',
+                  fontSize: '0.9rem',
                   color: filter === filterOption.key ? filterOption.color : '#374151',
                   background: filter === filterOption.key 
-                    ? `linear-gradient(145deg, ${filterOption.color}, ${filterOption.color}cc)` 
-                    : 'rgba(255, 255, 255, 0.8)',
+                    ? `${filterOption.color}14` 
+                    : '#ffffff',
                   border: filter === filterOption.key 
                     ? `2px solid ${filterOption.color}` 
                     : '2px solid rgba(0, 0, 0, 0.05)',
@@ -1667,12 +821,10 @@ export default function MesRecettes() {
                   display: 'flex',
                   alignItems: 'center',
                   gap: '8px',
-                  minWidth: '130px',
                   justifyContent: 'center',
                   boxShadow: filter === filterOption.key 
-                    ? `0 4px 15px ${filterOption.color}20` 
-                    : '0 2px 8px rgba(0, 0, 0, 0.05)',
-                  backdropFilter: 'blur(10px)',
+                    ? 'none' 
+                    : 'none',
                   overflow: 'hidden'
                 }}
                 onMouseEnter={(e) => {
@@ -1724,7 +876,7 @@ export default function MesRecettes() {
               <div style={{
                 width: '80px',
                 height: '80px',
-                background: 'conic-gradient(from 0deg, #10b981, #f59e0b, #8b5cf6, #10b981)',
+                background: 'conic-gradient(from 0deg, #ff6b35, #f7931e, #ff6b35)',
                 borderRadius: '50%',
                 animation: 'modernSpin 2s linear infinite',
                 marginBottom: '32px',
@@ -1751,7 +903,7 @@ export default function MesRecettes() {
                 fontSize: '1.5rem',
                 fontWeight: '800',
                 margin: '0 0 12px 0',
-                background: 'linear-gradient(135deg, #10b981, #059669)',
+                background: 'linear-gradient(135deg, #ff6b35, #f7931e)',
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent'
               }}>
@@ -1886,7 +1038,7 @@ export default function MesRecettes() {
               <button 
                 onClick={() => router.push('/submit-recipe')}
                 style={{
-                  background: 'linear-gradient(135deg, #10b981, #059669)',
+                  background: 'linear-gradient(135deg, #ff6b35, #f7931e)',
                   color: 'white',
                   border: 'none',
                   padding: '16px 32px',
@@ -1898,15 +1050,15 @@ export default function MesRecettes() {
                   alignItems: 'center',
                   gap: '10px',
                   transition: 'all 0.3s ease',
-                  boxShadow: '0 8px 25px rgba(16, 185, 129, 0.4)'
+                  boxShadow: '0 8px 25px rgba(255, 107, 53, 0.4)'
                 }}
                 onMouseEnter={(e) => {
                   e.target.style.transform = 'translateY(-3px) scale(1.02)'
-                  e.target.style.boxShadow = '0 12px 35px rgba(16, 185, 129, 0.5)'
+                  e.target.style.boxShadow = '0 12px 35px rgba(255, 107, 53, 0.5)'
                 }}
                 onMouseLeave={(e) => {
                   e.target.style.transform = 'translateY(0) scale(1)'
-                  e.target.style.boxShadow = '0 8px 25px rgba(16, 185, 129, 0.4)'
+                  e.target.style.boxShadow = '0 8px 25px rgba(255, 107, 53, 0.4)'
                 }}
               >
                 <span style={{ fontSize: '1.3rem' }}>✨</span>
@@ -1915,62 +1067,15 @@ export default function MesRecettes() {
             </div>
           ) : (
             <>
-              {/* Enhanced results header */}
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '40px',
-                padding: '0 8px'
-              }}>
-                <div>
-                  <h2 style={{
-                    margin: '0 0 8px 0',
-                    color: '#1f2937',
-                    fontSize: '1.8rem',
-                    fontWeight: '800'
-                  }}>
-                    {filter === 'all' ? 'Toutes vos recettes' :
-                     filter === 'quick' ? 'Recettes express' : 'Recettes complètes'}
-                  </h2>
-                  <p style={{
-                    margin: 0,
-                    color: '#6b7280',
-                    fontSize: '1rem'
-                  }}>
-                    {getFilteredRecipes().length} recette{getFilteredRecipes().length > 1 ? 's' : ''} trouvée{getFilteredRecipes().length > 1 ? 's' : ''}
-                  </p>
-                </div>
-                
-                <button
-                  onClick={() => router.push('/submit-recipe')}
-                  style={{
-                    background: 'linear-gradient(135deg, #10b981, #059669)',
-                    color: 'white',
-                    border: 'none',
-                    padding: '14px 24px',
-                    borderRadius: '14px',
-                    cursor: 'pointer',
-                    fontWeight: '700',
-                    fontSize: '1rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    transition: 'all 0.3s ease',
-                    boxShadow: '0 6px 20px rgba(16, 185, 129, 0.3)'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.target.style.transform = 'translateY(-2px)'
-                    e.target.style.boxShadow = '0 8px 25px rgba(16, 185, 129, 0.4)'
-                  }}
-                  onMouseLeave={(e) => {
-                    e.target.style.transform = 'translateY(0)'
-                    e.target.style.boxShadow = '0 6px 20px rgba(16, 185, 129, 0.3)'
-                  }}
-                >
-                  <span style={{ fontSize: '1.2rem' }}>+</span>
-                  Nouvelle
-                </button>
+              {/* En-tête de liste discret (le bouton « Nouvelle recette » est dans l'en-tête de page) */}
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', margin: '0 0 20px', padding: '0 4px' }}>
+                <h2 style={{ margin: 0, color: '#1f2937', fontSize: '1.15rem', fontWeight: 800 }}>
+                  {filter === 'all' ? 'Toutes vos recettes' :
+                   filter === 'quick' ? 'Recettes express' : 'Recettes complètes'}
+                </h2>
+                <span style={{ color: '#6b7280', fontSize: '0.9rem' }}>
+                  {getFilteredRecipes().length}
+                </span>
               </div>
 
               {/* Grille de recettes avec design amélioré */}
@@ -2004,7 +1109,7 @@ export default function MesRecettes() {
                       e.currentTarget.style.boxShadow = `
                         0 25px 60px rgba(0, 0, 0, 0.2),
                         0 12px 30px rgba(0, 0, 0, 0.1),
-                        0 6px 15px rgba(16, 185, 129, 0.1),
+                        0 6px 15px rgba(255, 107, 53, 0.1),
                         inset 0 1px 0 rgba(255, 255, 255, 1)
                       `
                       // Effet de brillance
@@ -2046,7 +1151,7 @@ export default function MesRecettes() {
                       right: '20px',
                       background: recipe.form_mode === 'quick' 
                         ? 'linear-gradient(145deg, #f59e0b, #d97706)'
-                        : 'linear-gradient(145deg, #10b981, #059669)',
+                        : 'linear-gradient(145deg, #ff6b35, #f7931e)',
                       color: 'white',
                       padding: '8px 16px',
                       borderRadius: '16px',
@@ -2283,7 +1388,7 @@ export default function MesRecettes() {
         }
 
         .${styles.addButton} {
-          background: linear-gradient(135deg, #10b981, #059669);
+          background: linear-gradient(135deg, #ff6b35, #f7931e);
           color: white;
           border: none;
           padding: 12px 20px;
@@ -2294,12 +1399,12 @@ export default function MesRecettes() {
           align-items: center;
           gap: 8px;
           transition: all 0.3s ease;
-          box-shadow: 0 2px 10px rgba(16, 185, 129, 0.3);
+          box-shadow: 0 2px 10px rgba(255, 107, 53, 0.3);
         }
 
         .${styles.addButton}:hover {
           transform: translateY(-2px);
-          box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
+          box-shadow: 0 4px 15px rgba(255, 107, 53, 0.4);
         }
 
         .${styles.contestButton} {

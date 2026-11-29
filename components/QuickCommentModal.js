@@ -3,6 +3,7 @@ import { useAuth } from './AuthContext'
 import { logUserInteraction, logError } from '../utils/logger'
 import { showRecipeCommentNotification } from '../utils/notificationUtils'
 import styles from '../styles/QuickCommentModal.module.css'
+import { authFetch } from '../utils/authFetch'
 
 export default function QuickCommentModal({ 
   isOpen, 
@@ -66,7 +67,7 @@ export default function QuickCommentModal({
       setSubmitting(true)
       
       // Real API call with better error handling
-      const response = await fetch('/api/comments', {
+      const response = await authFetch('/api/comments', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

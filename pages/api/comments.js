@@ -1,5 +1,29 @@
-import { supabase } from '../../lib/supabase'
+import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { logInfo, logError, logDebug } from '../../utils/logger'
+
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
+const SUPABASE_PUBLIC_KEY =
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+/**
+ * Identifie l'appelant à partir de son jeton de session (Authorization: Bearer …),
+ * vérifié par Supabase Auth. Les écritures utilisent ensuite la clé admin, donc
+ * l'identité DOIT venir d'ici et jamais du corps ou de l'URL de la requête.
+ */
+async function authenticateRequest(req) {
+  const header = req.headers.authorization || ''
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : null
+  if (!token || !SUPABASE_URL || !SUPABASE_PUBLIC_KEY) return null
+  const client = createSupabaseClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  })
+  const { data, error } = await client.auth.getUser(token)
+  if (error || !data?.user?.id) return null
+  return data.user
+}
+
+// La fiche recette lit content / author_name, le composant Comments lit text / user_name
+const withAliases = (comment) => ({ ...comment, content: comment.text, author_name: comment.user_name })
 
 export default async function handler(req, res) {
   const startTime = Date.now()
@@ -23,9 +47,31 @@ export default async function handler(req, res) {
       userAgent: req.headers['user-agent']?.substring(0, 100)
     })
 
+    // Écritures : connexion obligatoire, identité issue du jeton uniquement.
+    // Avant, user_id venait de la requête alors que l'API écrit avec la clé
+    // admin : n'importe qui pouvait commenter ou supprimer au nom d'un autre.
+    let authUser = null
+    if (['POST', 'PUT', 'DELETE'].includes(req.method)) {
+      authUser = await authenticateRequest(req)
+      if (!authUser) {
+        return res.status(401).json({
+          error: 'Connexion requise',
+          message: 'Connectez-vous pour commenter.',
+          requestId
+        })
+      }
+      const claimed = req.method === 'DELETE' ? req.query?.user_id : req.body?.user_id
+      if (claimed && claimed !== authUser.id) {
+        return res.status(403).json({
+          error: 'Action non autorisée',
+          message: 'Vous ne pouvez agir que sur vos propres commentaires.',
+          requestId
+        })
+      }
+    }
+
     // Create admin client for database operations
-    const { createClient } = await import('@supabase/supabase-js')
-    const supabaseAdmin = createClient(
+    const supabaseAdmin = createSupabaseClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL,
       // Clé secret (nouveau format sb_secret_…) ; repli sur l'ancienne service_role
       process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY,
@@ -94,7 +140,7 @@ export default async function handler(req, res) {
               userAvatar = userData.user.user_metadata?.avatar_url || null
             }
 
-            formattedComments.push({
+            formattedComments.push(withAliases({
               id: comment.id,
               text: comment.text,
               created_at: comment.created_at,
@@ -105,7 +151,7 @@ export default async function handler(req, res) {
               likes_count: comment.likes_count || 0,
               userHasLiked: false,
               replies: []
-            })
+            }))
           } catch (userError) {
             logError('Error fetching user data for comment', userError, { 
               requestId, 
@@ -114,7 +160,7 @@ export default async function handler(req, res) {
             })
             
             // Add comment with fallback user info
-            formattedComments.push({
+            formattedComments.push(withAliases({
               id: comment.id,
               text: comment.text,
               created_at: comment.created_at,
@@ -125,7 +171,7 @@ export default async function handler(req, res) {
               likes_count: comment.likes_count || 0,
               userHasLiked: false,
               replies: []
-            })
+            }))
           }
         }
 
@@ -160,7 +206,15 @@ export default async function handler(req, res) {
 
     // POST - Ajouter un nouveau commentaire
     if (req.method === 'POST') {
-      const { recipe_id, user_id, text, user_name } = req.body
+      const { recipe_id } = req.body || {}
+      // La fiche recette envoyait "content", le composant Comments "text"
+      const text = (req.body?.text ?? req.body?.content ?? '').toString()
+      const user_id = authUser.id
+      const user_name =
+        authUser.user_metadata?.display_name ||
+        req.body?.user_name ||
+        authUser.email?.split('@')[0] ||
+        'Utilisateur'
 
       // Validation des paramètres
       if (!recipe_id || !user_id || !text) {
@@ -229,7 +283,7 @@ export default async function handler(req, res) {
         }
 
         // Formater la réponse
-        const formattedComment = {
+        const formattedComment = withAliases({
           id: newComment.id,
           text: newComment.text,
           created_at: newComment.created_at,
@@ -239,7 +293,7 @@ export default async function handler(req, res) {
           likes_count: 0,
           userHasLiked: false,
           replies: []
-        }
+        })
 
         logInfo('Comment created successfully', {
           requestId,
@@ -250,6 +304,8 @@ export default async function handler(req, res) {
         })
 
         return res.status(201).json({
+          // champs du commentaire à la racine : la fiche recette lit la réponse directement
+          ...formattedComment,
           success: true,
           comment: formattedComment,
           recipe: {
@@ -277,14 +333,65 @@ export default async function handler(req, res) {
       }
     }
 
+    // PUT - Modifier son commentaire
+    if (req.method === 'PUT') {
+      const comment_id = req.body?.comment_id || req.body?.id
+      const text = (req.body?.text ?? req.body?.content ?? '').toString().trim()
+
+      if (!comment_id || !text) {
+        return res.status(400).json({ error: 'Paramètres manquants', message: 'id et texte sont requis', requestId })
+      }
+      if (text.length > 500) {
+        return res.status(400).json({ error: 'Texte trop long', message: 'Le commentaire ne peut pas dépasser 500 caractères', requestId })
+      }
+
+      try {
+        const { data: updated, error: updateError } = await supabaseAdmin
+          .from('recipe_comments')
+          .update({ text, updated_at: new Date().toISOString() })
+          .eq('id', comment_id)
+          .eq('user_id', authUser.id)
+          .select('id, text, created_at, updated_at, user_id, recipe_id, likes_count')
+
+        if (updateError) throw updateError
+        if (!updated || updated.length === 0) {
+          return res.status(404).json({
+            error: 'Commentaire non trouvé',
+            message: "Commentaire non trouvé ou vous n'êtes pas autorisé à le modifier",
+            requestId
+          })
+        }
+
+        const c = updated[0]
+        const formatted = withAliases({
+          id: c.id,
+          text: c.text,
+          created_at: c.created_at,
+          updated_at: c.updated_at,
+          user_id: c.user_id,
+          user_name: authUser.user_metadata?.display_name || authUser.email?.split('@')[0] || 'Utilisateur',
+          user_avatar: null,
+          likes_count: c.likes_count || 0,
+          userHasLiked: false,
+          replies: []
+        })
+        return res.status(200).json({ ...formatted, success: true, comment: formatted, requestId })
+      } catch (error) {
+        logError('Error updating comment', error, { requestId, comment_id })
+        return res.status(500).json({ error: 'Erreur lors de la modification du commentaire', message: error.message, requestId })
+      }
+    }
+
     // DELETE - Supprimer un commentaire
     if (req.method === 'DELETE') {
-      const { comment_id, user_id } = req.query
+      // La fiche recette envoie ?id=, les utilitaires ?comment_id=
+      const comment_id = req.query.comment_id || req.query.id
+      const user_id = authUser.id
 
-      if (!comment_id || !user_id) {
+      if (!comment_id) {
         return res.status(400).json({
           error: 'Paramètres manquants',
-          message: 'comment_id et user_id sont requis'
+          message: 'comment_id est requis'
         })
       }
 
