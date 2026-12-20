@@ -1,65 +1,45 @@
-import { AnimatePresence, motion } from 'framer-motion'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import Head from 'next/head'
+import Link from 'next/link'
 import { useRouter } from 'next/router'
-import Layout from '../components/Layout'
+import {
+  Avatar, ConfirmSheet, DishPhoto, Empty, ErrorNote, Icon, Loading, PageBand, Segmented, plural, toast
+} from '../components/ui'
 import { supabase } from '../lib/supabase'
-import { logError, logInfo } from '../utils/logger'
-import { getFriendshipStats, removeFriend } from '../utils/profileUtils'
-import styles from '../styles/FriendsPage.module.css'
-import { Instrument_Serif } from 'next/font/google'
-
-// Police éditoriale du titre, chargée uniquement sur cette page
-const fontEditorial = Instrument_Serif({ subsets: ['latin'], weight: '400', style: ['normal', 'italic'], display: 'swap', adjustFontFallback: false })
+import { logError } from '../utils/logger'
+import { removeFriend } from '../utils/profileUtils'
 
 // Une même personne ne doit apparaître qu'une fois, même si la base contient
 // deux amitiés (A -> B et B -> A). Voir sql/fix-duplicate-friendships.sql.
 const uniqueByUser = (list) => list.filter((f, i, all) => all.findIndex((x) => x.userId === f.userId) === i)
 
-const listVariants = {
-  hidden: {},
-  visible: { transition: { staggerChildren: 0.07, delayChildren: 0.04 } }
-}
-
-const cardVariants = {
-  hidden: { opacity: 0, y: 20, scale: 0.97 },
-  visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.32, ease: [0.25, 0.1, 0.25, 1] } },
-  exit: { opacity: 0, scale: 0.95, transition: { duration: 0.15 } }
-}
-
-const tabPaneVariants = {
-  hidden: { opacity: 0, y: 10 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.2, ease: 'easeOut' } },
-  exit: { opacity: 0, y: -6, transition: { duration: 0.14 } }
-}
-
-const TABS = [
-  { id: 'friends', label: 'Mes amis', icon: '👥' },
-  { id: 'requests', label: 'Demandes', icon: '📬' },
-  { id: 'discover', label: 'Découvrir', icon: '🌍' }
-]
-
+const TAB_QUERY = { requests: 'demandes', discover: 'decouvrir' }
 const MIN_SEARCH_LENGTH = 2
 
 export default function Amis() {
   const router = useRouter()
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState(TABS[0].id)
+  const [activeTab, setActiveTab] = useState('friends')
   const [friends, setFriends] = useState([])
   const [friendRequests, setFriendRequests] = useState([])
   const [sentRequests, setSentRequests] = useState([])
   const [suggestions, setSuggestions] = useState([])
   const [searchTerm, setSearchTerm] = useState('')
-  const [searchResults, setSearchResults] = useState([])
+  const [searchResults, setSearchResults] = useState(null)
   const [searchLoading, setSearchLoading] = useState(false)
-  const [feedback, setFeedback] = useState(null)
   const [actionState, setActionState] = useState({})
-  const [stats, setStats] = useState({ friends: 0, pending: 0, blocked: 0 })
+  const [failed, setFailed] = useState(false)
+  const [removing, setRemoving] = useState(null)
+  const [lastDishes, setLastDishes] = useState({})
 
-  const showFeedback = useCallback((text, type = 'success') => {
-    setFeedback({ text, type })
-    setTimeout(() => setFeedback(null), 3200)
-  }, [])
+  const showFeedback = toast
+
+  // Les notifications ouvrent directement l'onglet des demandes
+  useEffect(() => {
+    const tab = Object.keys(TAB_QUERY).find(key => TAB_QUERY[key] === router.query.tab)
+    if (tab) setActiveTab(tab)
+  }, [router.query.tab])
 
   const ensureProfileExists = useCallback(async (userId) => {
     try {
@@ -280,15 +260,6 @@ export default function Amis() {
     return { friendsList, requestsList }
   }, [loadFriendsFallback, loadFriendRequestsFallback])
 
-  const loadStats = useCallback(async (userId) => {
-    try {
-      const result = await getFriendshipStats(userId)
-      setStats({ friends: result?.friends || 0, pending: result?.pending || 0, blocked: result?.blocked || 0 })
-    } catch {
-      setStats({ friends: 0, pending: 0, blocked: 0 })
-    }
-  }, [])
-
   const loadSuggestions = useCallback(async (userId, excludedIds = new Set()) => {
     try {
       const { data, error } = await supabase
@@ -320,6 +291,7 @@ export default function Amis() {
 
   const checkUser = useCallback(async () => {
     setLoading(true)
+    setFailed(false)
     try {
       const { data: { user: u } } = await supabase.auth.getUser()
       if (!u) {
@@ -328,26 +300,40 @@ export default function Amis() {
       }
       setUser(u)
       const { friendsList, requestsList } = await loadFriendsOverview(u.id)
-      await Promise.all([loadStats(u.id), loadSentRequests(u.id)])
+      await loadSentRequests(u.id)
       const excl = computeExcludedIds(u.id, friendsList, requestsList)
       await loadSuggestions(u.id, excl)
     } catch (error) {
       logError('Failed to initialise friends page', error)
-      showFeedback('Impossible de charger vos amis.', 'error')
+      setFailed(true)
     } finally {
       setLoading(false)
     }
-  }, [computeExcludedIds, loadFriendsOverview, loadSentRequests, loadStats, loadSuggestions, router, showFeedback])
+  }, [computeExcludedIds, loadFriendsOverview, loadSentRequests, loadSuggestions])
 
   useEffect(() => { checkUser() }, [checkUser])
+
+  // Dernier plat et nombre de plats de chaque ami
+  const friendKey = friends.map(f => f.userId).sort().join()
+  useEffect(() => {
+    if (!friendKey) return undefined
+    let alive = true
+    Promise.all(friendKey.split(',').map(async id => {
+      const { data, count } = await supabase.from('recipes')
+        .select('id, title, image, ingredients, created_at', { count: 'exact' })
+        .eq('user_id', id).order('created_at', { ascending: false }).limit(1)
+      return data?.[0] ? [id, { recipe: data[0], count }] : null
+    })).then(entries => { if (alive) setLastDishes(Object.fromEntries(entries.filter(Boolean))) }).catch(() => {})
+    return () => { alive = false }
+  }, [friendKey])
 
   const refreshLists = useCallback(async () => {
     if (!user) return
     const { friendsList, requestsList } = await loadFriendsOverview(user.id)
-    await Promise.all([loadStats(user.id), loadSentRequests(user.id)])
+    await loadSentRequests(user.id)
     const excl = computeExcludedIds(user.id, friendsList, requestsList)
     await loadSuggestions(user.id, excl)
-  }, [computeExcludedIds, loadFriendsOverview, loadSentRequests, loadStats, loadSuggestions, user])
+  }, [computeExcludedIds, loadFriendsOverview, loadSentRequests, loadSuggestions, user])
 
   const handleSearch = async (event) => {
     event.preventDefault()
@@ -376,14 +362,12 @@ export default function Amis() {
         setActiveTab('discover')
       } catch (err) {
         logError('Search failed completely', err)
-        showFeedback('Erreur lors de la recherche.', 'error')
+        showFeedback('La recherche n’a pas fonctionné. Réessaie.')
       }
     } finally {
       setSearchLoading(false)
     }
   }
-
-  const handleClearSearch = () => { setSearchTerm(''); setSearchResults([]) }
 
   const sendFriendRequest = async (targetUserId) => {
     if (!user || targetUserId === user.id) return
@@ -404,11 +388,11 @@ export default function Amis() {
       const existing = rows?.[0] || null
 
       if (existing?.status === 'accepted') {
-        showFeedback('Vous êtes déjà amis.', 'success')
+        showFeedback('Vous êtes déjà amis')
         nextState = 'pending'
         await refreshLists()
       } else if (existing?.status === 'blocked') {
-        showFeedback('Impossible d\'envoyer la demande.', 'error')
+        showFeedback('La demande n’est pas partie. Réessaie.')
       } else if (existing?.status === 'pending') {
         if (existing.friend_id === user.id) {
           const { error: ae } = await supabase
@@ -416,9 +400,9 @@ export default function Amis() {
             .update({ status: 'accepted', updated_at: new Date().toISOString() })
             .eq('id', existing.id)
           if (ae) throw ae
-          showFeedback('Demande acceptée automatiquement !', 'success')
+          showFeedback('Cette personne t’avait déjà invité : vous êtes amis')
         } else {
-          showFeedback('Demande déjà envoyée.', 'error')
+          showFeedback('Demande déjà envoyée')
         }
         nextState = 'pending'
         await refreshLists()
@@ -428,7 +412,7 @@ export default function Amis() {
           .update({ user_id: user.id, friend_id: targetUserId, status: 'pending', updated_at: new Date().toISOString() })
           .eq('id', existing.id)
         if (re) throw re
-        showFeedback('Demande renvoyée.', 'success')
+        showFeedback('Demande renvoyée')
         nextState = 'pending'
         await refreshLists()
       } else {
@@ -441,20 +425,20 @@ export default function Amis() {
         })
         if (ie) {
           if (ie.code === '23505') {
-            showFeedback('Demande déjà en cours.', 'error')
+            showFeedback('Demande déjà en cours')
             nextState = 'pending'
             await refreshLists()
             return
           }
           throw ie
         }
-        showFeedback('Demande envoyée !', 'success')
+        showFeedback('Demande envoyée')
         nextState = 'pending'
         await refreshLists()
       }
     } catch (error) {
       logError('Failed to send friend request', error)
-      showFeedback('Impossible d\'envoyer la demande.', 'error')
+      showFeedback('La demande n’est pas partie. Réessaie.')
     } finally {
       setActionState(prev => ({ ...prev, [key]: nextState }))
     }
@@ -471,17 +455,17 @@ export default function Amis() {
           .update({ status: 'accepted', updated_at: new Date().toISOString() })
           .eq('id', friendshipId)
         if (error) throw error
-        showFeedback('Ami ajouté !', 'success')
+        showFeedback('Nouvel ami dans ton cercle')
       } else {
         const { error } = await supabase.from('friendships').delete().eq('id', friendshipId)
         if (error) throw error
-        showFeedback('Demande refusée.', 'success')
+        showFeedback('Demande refusée')
       }
       await refreshLists()
       setActionState(prev => ({ ...prev, [key]: undefined, [`send-${requesterId}`]: undefined }))
     } catch (error) {
       logError('Failed to respond to friend request', error)
-      showFeedback('Action impossible pour le moment.', 'error')
+      showFeedback('Ça n’a pas fonctionné. Réessaie.')
       setActionState(prev => ({ ...prev, [key]: undefined }))
     }
   }
@@ -493,11 +477,11 @@ export default function Amis() {
     try {
       const result = await removeFriend(user.id, friendUserId)
       if (!result?.success) throw new Error(result?.error || 'remove failed')
-      showFeedback('Ami retiré.', 'success')
+      showFeedback('Ami retiré')
       await refreshLists()
     } catch (error) {
       logError('Failed to remove friend', error)
-      showFeedback('Impossible de retirer cet ami.', 'error')
+      showFeedback('Le retrait n’a pas fonctionné. Réessaie.')
     } finally {
       setActionState(prev => ({ ...prev, [key]: undefined }))
     }
@@ -510,372 +494,148 @@ export default function Amis() {
     try {
       const { error } = await supabase.from('friendships').delete().eq('id', friendshipId)
       if (error) throw error
-      showFeedback('Demande annulée.', 'success')
+      showFeedback('Demande annulée')
       await refreshLists()
     } catch (error) {
       logError('Failed to cancel sent request', error)
-      showFeedback('Impossible d\'annuler la demande.', 'error')
+      showFeedback('L’annulation n’a pas fonctionné. Réessaie.')
     } finally {
       setActionState(prev => ({ ...prev, [key]: undefined, [`send-${targetUserId}`]: undefined }))
     }
   }
 
-  const activeDiscoverList = useMemo(() => {
-    if (searchTerm.trim().length >= MIN_SEARCH_LENGTH && searchResults.length > 0) return searchResults
-    return suggestions
-  }, [searchResults, searchTerm, suggestions])
+  const searching = searchTerm.trim().length >= MIN_SEARCH_LENGTH && searchResults !== null
+  const friendIds = new Set(friends.map(f => f.userId))
+  const sentByUser = new Map(sentRequests.map(r => [r.userId, r]))
+  const requestByUser = new Map(friendRequests.map(r => [r.userId, r]))
 
-  const getInitial = (name) => (name || 'U').charAt(0).toUpperCase()
+  const changeTab = (tab) => {
+    setActiveTab(tab)
+    router.replace(tab === 'friends' ? '/amis' : `/amis?tab=${TAB_QUERY[tab]}`, undefined, { shallow: true, scroll: false })
+  }
 
-  const renderAvatar = (avatar, name) => (
-    <div className={styles.avatar}>
-      {avatar
-        ? <img src={avatar} alt={name || 'Utilisateur'} onError={e => { e.currentTarget.style.display = 'none' }} />
-        : <span>{getInitial(name)}</span>
-      }
-    </div>
+  const row = (person, action, detail) => {
+    const last = lastDishes[person.userId]
+    return (
+      <li key={person.userId} className="c-person">
+        <Link href={`/profile/${person.userId}`} className="c-person__main">
+          <Avatar name={person.name} src={person.avatar} userId={person.userId} size={44} />
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <b>{person.name || 'Utilisateur'}</b>
+            <span className="c-muted c-small c-person__detail">{detail || (last ? `${plural(last.count, 'plat')} · dernier : ${last.recipe.title}` : person.bio || 'Pas encore de plat')}</span>
+          </span>
+          {!detail && last && <DishPhoto recipe={last.recipe} className="c-thumb" sizes="56px" alt="" artSize={34} />}
+        </Link>
+        {action}
+      </li>
+    )
+  }
+
+  const discoverAction = (person) => {
+    const request = requestByUser.get(person.userId)
+    const sent = sentByUser.get(person.userId)
+    const state = actionState[`send-${person.userId}`]
+    if (friendIds.has(person.userId)) return <span className="c-muted c-small" style={{ fontWeight: 700 }}>Déjà ami</span>
+    if (request) return <button type="button" className="c-btn c-btn--sm" disabled={actionState[`request-${request.id}`] === 'loading'} onClick={() => respondToFriendRequest(request.id, 'accept', person.userId)}>Accepter</button>
+    if (sent || state === 'pending') return <span className="c-muted c-small" style={{ fontWeight: 700 }}>Demande envoyée</span>
+    return <button type="button" className="c-btn c-btn--tint c-btn--sm" disabled={state === 'loading'} onClick={() => sendFriendRequest(person.userId)} aria-label={`Ajouter ${person.name}`}>{state === 'loading' ? '…' : 'Ajouter'}</button>
+  }
+
+  const discoverList = (list) => (
+    <ul className="c-card c-people">
+      {list.map(p => ({ userId: p.user_id, name: p.display_name, bio: p.bio, avatar: p.avatar_url })).map(p => row(p, discoverAction(p)))}
+    </ul>
   )
 
-  const renderFriendCard = (friend) => {
-    const key = `remove-${friend.userId}`
-    const state = actionState[key]
-    return (
-      <motion.article
-        key={friend.friendshipId || friend.userId}
-        variants={cardVariants}
-        className={styles.card}
-        layout
-      >
-        {renderAvatar(friend.avatar, friend.name)}
-        <div className={styles.cardContent}>
-          <strong>{friend.name || 'Utilisateur'}</strong>
-          <span>{friend.bio || 'Aucune description.'}</span>
-        </div>
-        <div className={styles.cardActions}>
-          <button
-            type="button"
-            className={styles.secondaryButton}
-            onClick={() => handleRemoveFriend(friend.userId)}
-            disabled={state === 'loading'}
-          >
-            {state === 'loading' ? '…' : 'Retirer'}
-          </button>
-        </div>
-      </motion.article>
-    )
-  }
-
-  const renderRequestCard = (request) => {
-    const key = `request-${request.id}`
-    const state = actionState[key]
-    return (
-      <motion.article
-        key={request.id}
-        variants={cardVariants}
-        className={styles.card}
-        layout
-      >
-        {renderAvatar(request.avatar, request.name)}
-        <div className={styles.cardContent}>
-          <strong>{request.name || 'Utilisateur'}</strong>
-          <span>{request.bio || 'Veut rejoindre votre réseau.'}</span>
-        </div>
-        <div className={styles.cardActions}>
-          <button
-            type="button"
-            className={styles.primaryButton}
-            onClick={() => respondToFriendRequest(request.id, 'accept', request.userId)}
-            disabled={state === 'loading'}
-          >
-            {state === 'loading' ? '…' : 'Accepter'}
-          </button>
-          <button
-            type="button"
-            className={styles.secondaryButton}
-            onClick={() => respondToFriendRequest(request.id, 'decline', request.userId)}
-            disabled={state === 'loading'}
-          >
-            Refuser
-          </button>
-        </div>
-      </motion.article>
-    )
-  }
-
-  const renderSentCard = (req) => {
-    const key = `cancel-${req.id}`
-    const state = actionState[key]
-    return (
-      <motion.article
-        key={`sent-${req.id}`}
-        variants={cardVariants}
-        className={`${styles.card} ${styles.cardSent}`}
-        layout
-      >
-        {renderAvatar(req.avatar, req.name)}
-        <div className={styles.cardContent}>
-          <strong>{req.name || 'Utilisateur'}</strong>
-          <span>Demande envoyée</span>
-        </div>
-        <div className={styles.cardActions}>
-          <button
-            type="button"
-            className={styles.secondaryButton}
-            onClick={() => cancelSentRequest(req.id, req.userId)}
-            disabled={state === 'loading'}
-          >
-            {state === 'loading' ? '…' : 'Annuler'}
-          </button>
-        </div>
-      </motion.article>
-    )
-  }
-
-  const renderDiscoverCard = (profile) => {
-    const key = `send-${profile.user_id}`
-    const state = actionState[key]
-    const alreadyFriend = friends.some(f => f.userId === profile.user_id)
-    const pending = friendRequests.some(r => r.userId === profile.user_id) || state === 'pending'
-    const isLoading = state === 'loading'
-    const disabled = alreadyFriend || pending || isLoading
-
-    let label = '+ Ajouter'
-    if (alreadyFriend) label = 'Déjà ami'
-    else if (pending) label = 'En attente…'
-    else if (isLoading) label = 'Envoi…'
-
-    return (
-      <motion.article
-        key={profile.user_id}
-        variants={cardVariants}
-        className={styles.card}
-        layout
-      >
-        {renderAvatar(profile.avatar_url, profile.display_name)}
-        <div className={styles.cardContent}>
-          <strong>{profile.display_name || 'Utilisateur'}</strong>
-          <span>{profile.bio || 'Chef passionné.'}</span>
-        </div>
-        <div className={styles.cardActions}>
-          <button
-            type="button"
-            className={disabled ? styles.secondaryButton : styles.primaryButton}
-            onClick={() => sendFriendRequest(profile.user_id)}
-            disabled={disabled}
-          >
-            {label}
-          </button>
-        </div>
-      </motion.article>
-    )
-  }
-
-  if (loading) {
-    return (
-      <Layout title="Mes amis — COCO">
-        <div className={styles.page}>
-          <div className={styles.center}>
-            <div className={styles.spinner} />
-            <span>Chargement…</span>
-          </div>
-        </div>
-      </Layout>
-    )
-  }
-
   return (
-    <Layout title="Mes amis — COCO">
-      <div className={styles.page}>
-        <style jsx global>{`
-          :root { --font-editorial: ${fontEditorial.style.fontFamily}; }
-        `}</style>
+    <div className="c-page">
+      <Head><title>Mes amis · COCO</title></Head>
+      <PageBand title="Mes amis" back="/profil" sub={user && !loading ? `${plural(friends.length, 'personne')} dans ton cercle` : 'Ton cercle'} />
 
-        {/* Feedback toast */}
-        <AnimatePresence>
-          {feedback && (
-            <motion.div
-              className={`${styles.toast} ${feedback.type === 'error' ? styles.toastError : styles.toastSuccess}`}
-              initial={{ opacity: 0, y: -16, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -12, scale: 0.96 }}
-              transition={{ duration: 0.22 }}
-            >
-              <span className={styles.toastIcon}>{feedback.type === 'error' ? '⚠' : '✓'}</span>
-              {feedback.text}
-            </motion.div>
-          )}
-        </AnimatePresence>
+      <form onSubmit={handleSearch} role="search" style={{ display: 'flex', gap: 8, margin: '16px 16px 0' }}>
+        <label className="c-search" style={{ flex: 1, minWidth: 0 }}>
+          <Icon name="search" />
+          <span className="sr-only">Chercher quelqu’un par son nom</span>
+          <input
+            className="c-input" type="search" value={searchTerm} enterKeyHint="search" placeholder="Chercher quelqu’un par son nom"
+            onChange={(e) => { setSearchTerm(e.target.value); setSearchResults(null) }}
+          />
+        </label>
+        <button type="submit" className="c-btn" style={{ minHeight: 52 }} disabled={searchLoading || searchTerm.trim().length < MIN_SEARCH_LENGTH}>{searchLoading ? '…' : 'Chercher'}</button>
+      </form>
 
-        {/* Hero banner */}
-        <motion.section
-          className={styles.hero}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.5 }}
-        >
-          <div className={styles.heroInner}>
-            <div className={styles.heroText}>
-              <h1 className={styles.heroTitle}>Connexions</h1>
-              <p className={styles.heroSub}>Votre cercle de gourmets — invitez, découvrez, partagez.</p>
-            </div>
-            <div className={styles.statsRow}>
-              {[
-                { value: stats.friends, label: 'Amis', color: '#ff6b35' },
-                { value: friendRequests.length, label: 'Reçues', color: '#f59e0b' },
-                { value: sentRequests.length, label: 'Envoyées', color: '#94a3b8' }
-              ].map(s => (
-                <motion.div
-                  key={s.label}
-                  className={styles.statPill}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.35, delay: 0.15 }}
-                >
-                  <span className={styles.statValue} style={{ color: s.color }}>{s.value}</span>
-                  <span className={styles.statLabel}>{s.label}</span>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </motion.section>
+      <Segmented
+        label="Mes amis" style={{ margin: '14px 16px 0' }} value={activeTab} onChange={changeTab}
+        options={[
+          { value: 'friends', label: 'Mes amis' },
+          { value: 'requests', label: friendRequests.length ? `Demandes · ${friendRequests.length}` : 'Demandes' },
+          { value: 'discover', label: 'Découvrir' }
+        ]}
+      />
 
-        {/* Main body */}
-        <div className={styles.body}>
+      <div style={{ margin: '14px 16px 0' }}>
+        {loading && <Loading label="On dresse la table" />}
+        {!loading && failed && <ErrorNote onRetry={checkUser}>Tes amis n’ont pas pu se charger.</ErrorNote>}
 
-          {/* Search */}
-          <form className={styles.searchWrap} onSubmit={handleSearch}>
-            <div className={styles.searchBox}>
-              <span className={styles.searchIcon}>🔍</span>
-              <input
-                type="text"
-                className={styles.searchInput}
-                value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
-                placeholder="Chercher un chef par nom…"
-              />
-              {searchTerm && (
-                <button type="button" className={styles.clearBtn} onClick={handleClearSearch} aria-label="Effacer">
-                  ✕
-                </button>
-              )}
-            </div>
-            <button type="submit" className={styles.searchBtn} disabled={searchLoading}>
-              {searchLoading ? '…' : 'Chercher'}
-            </button>
-          </form>
+        {!loading && !failed && activeTab === 'friends' && (friends.length === 0 ? (
+          <Empty title="Ton cercle est encore vide" action={<button type="button" className="c-btn" onClick={() => changeTab('discover')}>Trouver des amis</button>}>
+            Ajoute ta famille et tes amis pour voir qui cuisine quoi.
+          </Empty>
+        ) : (
+          <ul className="c-card c-people">
+            {friends.map(friend => row(friend, (
+              <button type="button" className="c-iconbtn c-iconbtn--bare" aria-label={`Retirer ${friend.name} de tes amis`} onClick={() => setRemoving(friend)}><Icon name="more" /></button>
+            )))}
+          </ul>
+        ))}
 
-          {/* Tabs */}
-          <nav className={styles.tabs}>
-            {TABS.map(tab => {
-              const count = tab.id === 'friends' ? friends.length
-                : tab.id === 'requests' ? (friendRequests.length + sentRequests.length)
-                : null
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  className={`${styles.tabButton} ${activeTab === tab.id ? styles.tabButtonActive : ''}`}
-                  onClick={() => setActiveTab(tab.id)}
-                >
-                  <span className={styles.tabIcon}>{tab.icon}</span>
-                  {tab.label}
-                  {count != null && count > 0 && (
-                    <span className={styles.tabBadge}>{count}</span>
-                  )}
-                </button>
-              )
-            })}
-          </nav>
+        {!loading && !failed && activeTab === 'requests' && (
+          <>
+            {friendRequests.length === 0 && sentRequests.length === 0 && <Empty title="Aucune demande en attente">Les invitations reçues et envoyées s’affichent ici.</Empty>}
+            {friendRequests.length > 0 && (
+              <>
+                <h2 className="c-h3">Reçues</h2>
+                <ul className="c-card c-people" style={{ marginTop: 10 }}>
+                  {friendRequests.map(request => {
+                    const busy = actionState[`request-${request.id}`] === 'loading'
+                    return row(request, (
+                      <span style={{ display: 'flex', gap: 8 }}>
+                        <button type="button" className="c-btn c-btn--sm" disabled={busy} onClick={() => respondToFriendRequest(request.id, 'accept', request.userId)}>Accepter</button>
+                        <button type="button" className="c-iconbtn" disabled={busy} aria-label={`Refuser ${request.name}`} onClick={() => respondToFriendRequest(request.id, 'decline', request.userId)}><Icon name="close" /></button>
+                      </span>
+                    ), request.bio || 'Veut rejoindre ton cercle')
+                  })}
+                </ul>
+              </>
+            )}
+            {sentRequests.length > 0 && (
+              <>
+                <h2 className="c-h3" style={{ marginTop: friendRequests.length ? 22 : 0 }}>Envoyées</h2>
+                <ul className="c-card c-people" style={{ marginTop: 10 }}>
+                  {sentRequests.map(request => row(request, (
+                    <button type="button" className="c-btn c-btn--plain c-btn--sm" disabled={actionState[`cancel-${request.id}`] === 'loading'} onClick={() => cancelSentRequest(request.id, request.userId)}>Annuler</button>
+                  ), 'En attente de réponse'))}
+                </ul>
+              </>
+            )}
+          </>
+        )}
 
-          {/* Tab content */}
-          <AnimatePresence mode="wait">
-            <motion.section
-              key={activeTab}
-              className={styles.panel}
-              variants={tabPaneVariants}
-              initial="hidden"
-              animate="visible"
-              exit="exit"
-            >
-              {activeTab === 'friends' && (
-                friends.length === 0 ? (
-                  <EmptyState
-                    icon="👥"
-                    message="Vous n'avez pas encore d'amis ici."
-                    action="Explorer"
-                    onAction={() => setActiveTab('discover')}
-                    styles={styles}
-                  />
-                ) : (
-                  <motion.div className={styles.list} variants={listVariants} initial="hidden" animate="visible">
-                    {friends.map(renderFriendCard)}
-                  </motion.div>
-                )
-              )}
-
-              {activeTab === 'requests' && (
-                (friendRequests.length === 0 && sentRequests.length === 0) ? (
-                  <EmptyState icon="📬" message="Aucune demande en attente." styles={styles} />
-                ) : (
-                  <>
-                    {friendRequests.length > 0 && (
-                      <>
-                        <p className={styles.sectionLabel}>Reçues</p>
-                        <motion.div className={styles.list} variants={listVariants} initial="hidden" animate="visible">
-                          {friendRequests.map(renderRequestCard)}
-                        </motion.div>
-                      </>
-                    )}
-                    {sentRequests.length > 0 && (
-                      <>
-                        <p className={styles.sectionLabel} style={friendRequests.length > 0 ? { marginTop: 24 } : undefined}>Envoyées</p>
-                        <motion.div className={styles.list} variants={listVariants} initial="hidden" animate="visible">
-                          {sentRequests.map(renderSentCard)}
-                        </motion.div>
-                      </>
-                    )}
-                  </>
-                )
-              )}
-
-              {activeTab === 'discover' && (
-                searchLoading ? (
-                  <div className={styles.center} style={{ marginTop: 48 }}>
-                    <div className={styles.spinner} />
-                    <span>Recherche…</span>
-                  </div>
-                ) : activeDiscoverList.length === 0 ? (
-                  <EmptyState icon="🌍" message="Aucun profil trouvé. Essayez une autre recherche." styles={styles} />
-                ) : (
-                  <motion.div className={styles.list} variants={listVariants} initial="hidden" animate="visible">
-                    {activeDiscoverList.map(renderDiscoverCard)}
-                  </motion.div>
-                )
-              )}
-            </motion.section>
-          </AnimatePresence>
-
-        </div>
+        {!loading && !failed && activeTab === 'discover' && (searching ? (
+          <>
+            <div className="c-head"><h2 className="c-h3">Résultats</h2><button type="button" className="c-link" onClick={() => { setSearchTerm(''); setSearchResults(null) }}>Effacer</button></div>
+            {searchResults.length ? discoverList(searchResults) : <Empty style={{ marginTop: 10 }} title="Personne à ce nom">Vérifie l’orthographe, ou invite cette personne à créer son compte.</Empty>}
+          </>
+        ) : suggestions.length ? (
+          <><h2 className="c-h3" style={{ marginBottom: 10 }}>Ils cuisinent aussi sur COCO</h2>{discoverList(suggestions)}</>
+        ) : <Empty title="Tu connais déjà tout le monde">Dès qu’une nouvelle personne s’inscrit, elle apparaît ici.</Empty>)}
       </div>
-    </Layout>
-  )
-}
 
-function EmptyState({ icon, message, action, onAction, styles }) {
-  return (
-    <motion.div
-      className={styles.empty}
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
-    >
-      <p className={styles.emptyIcon}>{icon}</p>
-      <p className={styles.emptyText}>{message}</p>
-      {action && onAction && (
-        <button type="button" className={styles.primaryButton} onClick={onAction}>
-          {action}
-        </button>
-      )}
-    </motion.div>
+      <ConfirmSheet
+        open={!!removing} onClose={() => setRemoving(null)} title={`Retirer ${removing?.name || ''} ?`} action="Retirer"
+        text="Vous ne serez plus amis. Vos plats restent en ligne, et tu pourras renvoyer une demande plus tard."
+        onConfirm={() => { const { userId } = removing; setRemoving(null); handleRemoveFriend(userId) }}
+      />
+    </div>
   )
 }

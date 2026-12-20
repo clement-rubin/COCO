@@ -789,24 +789,24 @@ function validateProfileData(profileData) {
   if (profileData.display_name) {
     const name = profileData.display_name.trim()
     if (name.length < 2) {
-      errors.display_name = 'Le nom doit contenir au moins 2 caractères'
+      errors.display_name = 'Ton nom doit faire au moins 2 caractères.'
     } else if (name.length > 30) {
-      errors.display_name = 'Le nom ne peut pas dépasser 30 caractères'
+      errors.display_name = 'Ton nom doit faire 30 caractères au plus.'
     } else if (!/^[a-zA-ZÀ-ÿ0-9_\-\s]+$/.test(name)) {
-      errors.display_name = 'Le nom contient des caractères non autorisés'
+      errors.display_name = 'Utilise des lettres, chiffres, espaces, tirets ou _.'
     }
   }
 
   // Validation de la bio
   if (profileData.bio && profileData.bio.trim().length > 500) {
-    errors.bio = 'La biographie ne peut pas dépasser 500 caractères'
+    errors.bio = 'Ta bio doit faire 500 caractères au plus.'
   }
 
   // Validation du site web
   if (profileData.website) {
     const website = profileData.website.trim()
     if (website && !isValidUrl(website)) {
-      errors.website = 'L\'URL du site web n\'est pas valide'
+      errors.website = 'Mets l’adresse complète, avec https://'
     }
   }
 
@@ -825,9 +825,9 @@ function validateProfileData(profileData) {
     const age = now.getFullYear() - birthDate.getFullYear()
     
     if (age < 13) {
-      errors.date_of_birth = 'Vous devez avoir au moins 13 ans'
+      errors.date_of_birth = 'Il faut avoir au moins 13 ans.'
     } else if (age > 120) {
-      errors.date_of_birth = 'Date de naissance invalide'
+      errors.date_of_birth = 'Cette date n’est pas valide.'
     }
   }
 
@@ -862,9 +862,9 @@ function cleanProfileData(profileData) {
     cleaned.is_private = Boolean(profileData.is_private)
   }
 
-  // Gérer la date de naissance
-  if (profileData.date_of_birth) {
-    cleaned.date_of_birth = profileData.date_of_birth
+  // Gérer la date de naissance (une date vidée doit pouvoir être effacée)
+  if (profileData.date_of_birth !== undefined) {
+    cleaned.date_of_birth = profileData.date_of_birth || null
   }
 
   return cleaned
@@ -920,11 +920,7 @@ export async function deleteUserRecipe(recipeId, userId) {
   }
   
   try {
-    // Vérifier que la recette appartient à l'utilisateur
-    if (!canUserEditRecipe(recipeId, userId)) {
-      return false
-    }
-    
+    // Le serveur vérifie, avec le jeton de session, que la recette appartient à l'utilisateur
     const response = await authFetch(`/api/recipes?id=${recipeId}&user_id=${userId}`, {
       method: 'DELETE'
     })

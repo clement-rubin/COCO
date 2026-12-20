@@ -1,6 +1,5 @@
 import React from 'react';
 import { useState, useCallback } from 'react';
-import ErrorDisplay from './ErrorDisplay';
 import { logComponentEvent, logError, logUserInteraction } from '../utils/logger';
 import { createUserFriendlyError } from '../utils/errorHandler';
 
@@ -68,35 +67,15 @@ class ErrorBoundary extends React.Component {
       });
       
       return (
-        <div style={{ padding: '20px', maxWidth: '800px', margin: '0 auto' }}>
-          <h2>Une erreur est survenue</h2>
-          <ErrorDisplay 
-            error={{
-              message: this.state.error?.message || "Une erreur inattendue s'est produite",
-              stack: this.state.error?.stack,
-              timestamp: new Date().toISOString(),
-              id: `boundary-${Date.now()}-${Math.random().toString(36).substring(2, 10)}`,
-              details: this.state.errorInfo ? {
-                componentStack: this.state.errorInfo.componentStack,
-                errorBoundaryStack: this.state.errorInfo.errorBoundaryStack
-              } : null
-            }} 
-            resetError={this.resetError}
-          />
-          <button 
-            onClick={this.resetError}
-            style={{
-              padding: '10px 15px',
-              backgroundColor: '#4299e1',
-              color: 'white',
-              border: 'none',
-              borderRadius: '4px',
-              cursor: 'pointer',
-              marginTop: '20px'
-            }}
-          >
-            Réessayer
-          </button>
+        <div className="c-page" style={{ minHeight: '100vh', padding: 16 }}>
+          <div className="c-card c-empty" role="alert">
+            <h1 className="c-h2" style={{ justifyContent: 'center' }}>Ça a débordé de la casserole</h1>
+            <p>Un problème est survenu sur cette page. Tes plats sont bien au chaud.</p>
+            <button type="button" className="c-btn" onClick={this.resetError}>Réessayer</button>
+            {/* Navigation complète : repart d'un état propre */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a className="c-link" href="/">Revenir à l’accueil</a>
+          </div>
         </div>
       );
     }

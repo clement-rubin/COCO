@@ -181,9 +181,12 @@ export default async function handler(req, res) {
         updated_at: new Date().toISOString()
       }
 
-      // Supprimer les valeurs null pour éviter d'écraser les données existantes
+      // Supprimer les valeurs null pour éviter d'écraser les données existantes.
+      // Un champ absent de la requête (l'avatar, par exemple) n'est jamais effacé.
       Object.keys(updateData).forEach(key => {
-        if (updateData[key] === null && key !== 'bio' && key !== 'avatar_url' && key !== 'location' && key !== 'website' && key !== 'date_of_birth' && key !== 'phone') {
+        if (key !== 'updated_at' && data[key] === undefined) {
+          delete updateData[key]
+        } else if (updateData[key] === null && key !== 'bio' && key !== 'avatar_url' && key !== 'location' && key !== 'website' && key !== 'date_of_birth' && key !== 'phone') {
           delete updateData[key]
         }
       })

@@ -79,42 +79,6 @@ class NotificationManager {
   }
 
   /**
-   * Crée le conteneur fallback pour les notifications
-   */
-  createFallbackContainer() {
-    if (this.fallbackContainer) return
-
-    this.fallbackContainer = document.createElement('div')
-    this.fallbackContainer.id = 'coco-fallback-notifications'
-    
-    // CSS adaptatif pour mobile et desktop
-    const isMobile = window.innerWidth <= 768
-    this.fallbackContainer.style.cssText = `
-      position: fixed;
-      top: ${isMobile ? '10px' : '80px'};
-      right: ${isMobile ? '10px' : '20px'};
-      left: ${isMobile ? '10px' : 'auto'};
-      z-index: 10000;
-      max-width: ${isMobile ? 'calc(100vw - 20px)' : '380px'};
-      pointer-events: none;
-    `
-    document.body.appendChild(this.fallbackContainer)
-
-    // Réajuster lors du redimensionnement
-    const resizeHandler = () => {
-      const nowMobile = window.innerWidth <= 768
-      if (nowMobile !== isMobile) {
-        this.fallbackContainer.style.top = nowMobile ? '10px' : '80px'
-        this.fallbackContainer.style.right = nowMobile ? '10px' : '20px'
-        this.fallbackContainer.style.left = nowMobile ? '10px' : 'auto'
-        this.fallbackContainer.style.maxWidth = nowMobile ? 'calc(100vw - 20px)' : '380px'
-      }
-    }
-    
-    window.addEventListener('resize', resizeHandler)
-  }
-
-  /**
    * Abonne un listener aux événements de notification
    */
   subscribe(callback) {
@@ -344,7 +308,10 @@ class NotificationManager {
     this.fallbackContainer.appendChild(element)
 
     // Animation d'entrée
-    setTimeout(() => element.classList.add('show'), 100)
+    setTimeout(() => {
+      element.style.transform = 'none'
+      element.style.opacity = '1'
+    }, 60)
 
     // Auto-suppression
     const autoHide = setTimeout(() => {
@@ -371,158 +338,51 @@ class NotificationManager {
   }
 
   /**
-   * Crée le conteneur fallback pour les notifications - VERSION MOBILE-FRIENDLY
+   * Conteneur des notifications affichées dans l'app (styles : .c-popups)
    */
   createFallbackContainer() {
     if (this.fallbackContainer) return
-
     this.fallbackContainer = document.createElement('div')
-    this.fallbackContainer.id = 'coco-fallback-notifications'
-    
-    // CSS adaptatif pour mobile et desktop
-    const isMobile = window.innerWidth <= 768
-    this.fallbackContainer.style.cssText = `
-      position: fixed;
-      top: ${isMobile ? '10px' : '80px'};
-      right: ${isMobile ? '10px' : '20px'};
-      left: ${isMobile ? '10px' : 'auto'};
-      z-index: 10000;
-      max-width: ${isMobile ? 'calc(100vw - 20px)' : '380px'};
-      pointer-events: none;
-    `
+    this.fallbackContainer.className = 'c-popups'
+    this.fallbackContainer.setAttribute('role', 'status')
     document.body.appendChild(this.fallbackContainer)
-
-    // Réajuster lors du redimensionnement
-    const resizeHandler = () => {
-      const nowMobile = window.innerWidth <= 768
-      if (nowMobile !== isMobile) {
-        this.fallbackContainer.style.top = nowMobile ? '10px' : '80px'
-        this.fallbackContainer.style.right = nowMobile ? '10px' : '20px'
-        this.fallbackContainer.style.left = nowMobile ? '10px' : 'auto'
-        this.fallbackContainer.style.maxWidth = nowMobile ? 'calc(100vw - 20px)' : '380px'
-      }
-    }
-    
-    window.addEventListener('resize', resizeHandler)
   }
 
   /**
-   * Crée l'élément DOM pour la notification fallback - VERSION OPTIMISÉE
+   * Élément d'une notification. Le titre et le texte contiennent des noms de
+   * plats et de personnes : toujours textContent, jamais innerHTML.
    */
   createFallbackElement(notification) {
     const element = document.createElement('div')
-    element.className = `coco-notification coco-notification-${notification.type}`
-    
-    // Styles adaptatifs
-    const isMobile = window.innerWidth <= 768
-    element.style.cssText = `
-      background: white;
-      border-left: 4px solid ${this.getTypeColor(notification.type)};
-      border-radius: 12px;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.12);
-      margin-bottom: 12px;
-      padding: ${isMobile ? '12px' : '16px'};
-      transform: translateX(100%);
-      transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-      opacity: 0;
-      pointer-events: auto;
-      cursor: pointer;
-      position: relative;
-      overflow: hidden;
-      font-size: ${isMobile ? '0.9rem' : '1rem'};
-      max-width: 100%;
-      word-wrap: break-word;
-    `
+    element.className = 'c-popup'
+    element.style.cssText = 'transform: translateY(-12px); opacity: 0;'
 
-    // Contenu adaptatif
-    const iconSize = isMobile ? '36px' : '40px'
-    const titleFontSize = isMobile ? '0.9rem' : '0.95rem'
-    const bodyFontSize = isMobile ? '0.8rem' : '0.85rem'
-    
-    element.innerHTML = `
-      <div style="display: flex; align-items: flex-start; gap: ${isMobile ? '10px' : '12px'};">
-        <div style="
-          width: ${iconSize}; 
-          height: ${iconSize}; 
-          background: ${this.getTypeColor(notification.type)}15;
-          border-radius: 50%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-          font-size: ${isMobile ? '1.2rem' : '1.4rem'};
-        ">
-          ${this.getTypeEmoji(notification.type)}
-        </div>
-        <div style="flex: 1; min-width: 0;">
-          <div style="
-            font-weight: 600;
-            color: #1f2937;
-            font-size: ${titleFontSize};
-            margin-bottom: 4px;
-            line-height: 1.3;
-            word-break: break-word;
-          ">${notification.title}</div>
-          ${notification.body ? `
-            <div style="
-              color: #6b7280;
-              font-size: ${bodyFontSize};
-              line-height: 1.4;
-              word-break: break-word;
-            ">${notification.body}</div>
-          ` : ''}
-          <div style="
-            color: #9ca3af;
-            font-size: 0.75rem;
-            margin-top: 6px;
-          ">À l'instant</div>
-        </div>
-        <button style="
-          background: none;
-          border: none;
-          color: #9ca3af;
-          cursor: pointer;
-          padding: 4px;
-          border-radius: 4px;
-          transition: color 0.2s;
-          font-size: 1.2rem;
-          line-height: 1;
-          min-width: 24px;
-          min-height: 24px;
-        " onclick="this.parentElement.parentElement.style.display='none'">✕</button>
-      </div>
-    `
-
-    // Gestionnaire de clic amélioré
-    element.addEventListener('click', (e) => {
-      if (e.target.tagName !== 'BUTTON') {
-        this.markAsRead(notification.id)
-        
-        // Action personnalisée selon le type
-        if (notification.data?.action) {
-          this.handleNotificationAction(notification.data)
-        }
-        
-        this.hideFallbackElement(element)
-      }
+    const withoutEmoji = (text) => String(text || '').replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '')
+    const open = document.createElement('button')
+    open.type = 'button'
+    open.className = 'c-popup__main'
+    const title = document.createElement('b')
+    title.textContent = withoutEmoji(notification.title)
+    open.appendChild(title)
+    if (notification.body) {
+      const body = document.createElement('span')
+      body.textContent = withoutEmoji(notification.body)
+      open.appendChild(body)
+    }
+    open.addEventListener('click', () => {
+      this.markAsRead(notification.id)
+      if (notification.data?.action) this.handleNotificationAction(notification.data)
+      this.hideFallbackElement(element)
     })
 
-    // Gestion tactile pour mobile
-    if (isMobile) {
-      let touchStartX = 0
-      element.addEventListener('touchstart', (e) => {
-        touchStartX = e.touches[0].clientX
-      })
-      
-      element.addEventListener('touchmove', (e) => {
-        const touchX = e.touches[0].clientX
-        const deltaX = touchX - touchStartX
-        if (deltaX > 50) { // Swipe vers la droite pour fermer
-          this.hideFallbackElement(element)
-        }
-      })
-    }
+    const close = document.createElement('button')
+    close.type = 'button'
+    close.className = 'c-popup__close'
+    close.setAttribute('aria-label', 'Fermer')
+    close.textContent = '×'
+    close.addEventListener('click', () => this.hideFallbackElement(element))
 
+    element.append(open, close)
     return element
   }
 
@@ -530,7 +390,7 @@ class NotificationManager {
    * Masque un élément de notification fallback
    */
   hideFallbackElement(element) {
-    element.style.transform = 'translateX(100%)'
+    element.style.transform = 'translateY(-12px)'
     element.style.opacity = '0'
     
     setTimeout(() => {
@@ -538,43 +398,6 @@ class NotificationManager {
         element.parentNode.removeChild(element)
       }
     }, 400)
-  }
-
-  /**
-   * Obtient la couleur associée à un type de notification
-   */
-  getTypeColor(type) {
-    const colors = {
-      [NOTIFICATION_TYPES.SYSTEM]: '#3b82f6',
-      [NOTIFICATION_TYPES.TROPHY]: '#f59e0b',
-      [NOTIFICATION_TYPES.FRIEND_REQUEST]: '#10b981',
-      [NOTIFICATION_TYPES.FRIEND_ACCEPTED]: '#059669',
-      [NOTIFICATION_TYPES.RECIPE_SHARED]: '#ff6b35',
-      [NOTIFICATION_TYPES.RECIPE_LIKED]: '#ec4899',
-      [NOTIFICATION_TYPES.COOKING_REMINDER]: '#8b5cf6',
-      [NOTIFICATION_TYPES.ERROR]: '#ef4444',
-      [NOTIFICATION_TYPES.SUCCESS]: '#22c55e'
-    }
-    return colors[type] || '#6b7280'
-  }
-
-  /**
-   * Obtient l'emoji associé à un type de notification
-   */
-  getTypeEmoji(type) {
-    const emojis = {
-      [NOTIFICATION_TYPES.SYSTEM]: '🔔',
-      [NOTIFICATION_TYPES.TROPHY]: '🏆',
-      [NOTIFICATION_TYPES.FRIEND_REQUEST]: '👥',
-      [NOTIFICATION_TYPES.FRIEND_ACCEPTED]: '🤝',
-      [NOTIFICATION_TYPES.RECIPE_SHARED]: '🍽️',
-      [NOTIFICATION_TYPES.RECIPE_LIKED]: '❤️',
-      [NOTIFICATION_TYPES.RECIPE_LIKED_STATS]: '❤️',
-      [NOTIFICATION_TYPES.COOKING_REMINDER]: '⏰',
-      [NOTIFICATION_TYPES.ERROR]: '⚠️',
-      [NOTIFICATION_TYPES.SUCCESS]: '✅'
-    }
-    return emojis[type] || '🔔'
   }
 
   /**
@@ -1062,41 +885,3 @@ export const showRecipeLikeWithStatsNotification = (recipe, fromUser, likeStats)
   }
 }
 
-// Ajouter les styles CSS dynamiquement
-if (typeof document !== 'undefined') {
-  const style = document.createElement('style')
-  style.textContent = `
-    @keyframes slideInRight {
-      from {
-        transform: translateX(100%);
-        opacity: 0;
-      }
-      to {
-        transform: translateX(0);
-        opacity: 1;
-      }
-    }
-
-    @keyframes slideOutRight {
-      from {
-        transform: translateX(0);
-        opacity: 1;
-      }
-      to {
-        transform: translateX(100%);
-        opacity: 0;
-      }
-    }
-
-    @keyframes progress {
-      from { width: 0%; }
-      to { width: 100%; }
-    }
-
-    .coco-notification-fallback:hover {
-      transform: translateX(-5px);
-      transition: transform 0.2s ease;
-    }
-  `
-  document.head.appendChild(style)
-}

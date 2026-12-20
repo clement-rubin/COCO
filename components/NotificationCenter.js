@@ -1,31 +1,22 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
+import { useRouter } from 'next/router'
 import { notificationManager } from '../utils/notificationUtils'
 import { logUserInteraction } from '../utils/logger'
 import { useAuth } from './AuthContext'
 import { supabase } from '../lib/supabase'
-import styles from '../styles/NotificationCenter.module.css'
+import { ConfirmSheet, Empty, Icon, Loading, Segmented, Sheet, timeAgo } from './ui'
 
 const NotificationCenter = () => {
   const { user } = useAuth()
+  const router = useRouter()
+  const [confirmClear, setConfirmClear] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
   const [notifications, setNotifications] = useState([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [filter, setFilter] = useState('all')
   const [loading, setLoading] = useState(true)
-  const [isInitialized, setIsInitialized] = useState(false)
   const [permissionStatus, setPermissionStatus] = useState(null)
   const [isRequestingPermission, setIsRequestingPermission] = useState(false)
-  const panelRef = useRef(null)
-  const bellRef = useRef(null)
-
-  const triggerBellAnimation = () => {
-    if (!bellRef.current) return
-
-    bellRef.current.classList.add(styles.newNotification)
-    setTimeout(() => {
-      bellRef.current?.classList.remove(styles.newNotification)
-    }, 2000)
-  }
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -33,7 +24,6 @@ const NotificationCenter = () => {
     }
 
     notificationManager.init()
-    setIsInitialized(true)
     loadNotifications()
     setPermissionStatus(notificationManager.getPermissionStatus())
 
@@ -45,10 +35,6 @@ const NotificationCenter = () => {
           const filtered = prev.filter(notification => notification.id !== event.id)
           return [event, ...filtered].slice(0, 50)
         })
-
-        if (!event.read) {
-          triggerBellAnimation()
-        }
       } else {
         setNotifications(notificationManager.getStoredNotifications())
       }
@@ -56,20 +42,12 @@ const NotificationCenter = () => {
       setUnreadCount(notificationManager.getUnreadCount())
     })
 
-    const handleClickOutside = (event) => {
-      if (panelRef.current && !panelRef.current.contains(event.target) &&
-          bellRef.current && !bellRef.current.contains(event.target)) {
-        setIsOpen(false)
-      }
-    }
-
     const handleVisibilityChange = () => {
       if (document.hidden) return
       loadNotifications(false)
       setPermissionStatus(notificationManager.getPermissionStatus())
     }
 
-    document.addEventListener('mousedown', handleClickOutside)
     document.addEventListener('visibilitychange', handleVisibilityChange)
 
     const pollInterval = setInterval(() => {
@@ -77,7 +55,6 @@ const NotificationCenter = () => {
     }, 30000)
 
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       clearInterval(pollInterval)
       if (typeof unsubscribe === 'function') {
@@ -131,31 +108,27 @@ const NotificationCenter = () => {
     setUnreadCount(notifications.filter(n => !n.read).length)
   }
 
-  const handleToggle = () => {
-    const willOpen = !isOpen
-    setIsOpen(willOpen)
+  const handleOpen = () => {
+    setIsOpen(true)
     logUserInteraction('TOGGLE_NOTIFICATION_CENTER', 'notification-bell', {
-      wasOpen: isOpen,
       unreadCount
     })
 
     setPermissionStatus(notificationManager.getPermissionStatus())
 
-    if (willOpen) {
-      setTimeout(async () => {
-        notificationManager.markAllAsRead()
-        if (user?.id) {
-          try {
-            await supabase
-              .from('notifications')
-              .update({ read: true })
-              .eq('target_user_id', user.id)
-              .eq('read', false)
-          } catch {}
-        }
-        loadNotifications(false)
-      }, 800)
-    }
+    setTimeout(async () => {
+      notificationManager.markAllAsRead()
+      if (user?.id) {
+        try {
+          await supabase
+            .from('notifications')
+            .update({ read: true })
+            .eq('target_user_id', user.id)
+            .eq('read', false)
+        } catch {}
+      }
+      setUnreadCount(0)
+    }, 800)
   }
 
   const handleDeleteNotification = async (notificationId) => {
@@ -169,13 +142,12 @@ const NotificationCenter = () => {
   }
 
   const handleClearAll = async () => {
-    if (window.confirm('Supprimer toutes les notifications ?')) {
-      notificationManager.clearAll()
-      if (user?.id) {
-        try { await supabase.from('notifications').delete().eq('target_user_id', user.id) } catch {}
-      }
-      loadNotifications(false)
+    setConfirmClear(false)
+    notificationManager.clearAll()
+    if (user?.id) {
+      try { await supabase.from('notifications').delete().eq('target_user_id', user.id) } catch {}
     }
+    loadNotifications(false)
   }
 
   const handleRequestPermission = async () => {
@@ -208,267 +180,126 @@ const NotificationCenter = () => {
     }
   }
 
-  const formatTimestamp = (timestamp) => {
-    const date = new Date(timestamp)
-    const now = new Date()
-    const diffMinutes = Math.floor((now - date) / (1000 * 60))
-    
-    if (diffMinutes < 1) return "À l'instant"
-    if (diffMinutes < 60) return `Il y a ${diffMinutes}min`
-    if (diffMinutes < 1440) return `Il y a ${Math.floor(diffMinutes / 60)}h`
-    return date.toLocaleDateString('fr-FR')
+  const isLike = (n) => n.type === 'recipe_liked' || n.type === 'recipe_liked_stats'
+  const isComment = (n) => n.data?.type === 'comment'
+
+  const iconFor = (notification) => {
+    if (isLike(notification)) return 'heart'
+    if (isComment(notification)) return 'comment'
+    return {
+      trophy: 'trophy',
+      friend_request: 'users',
+      friend_accepted: 'users',
+      recipe_shared: 'pan',
+      cooking_reminder: 'clock',
+      error: 'alert'
+    }[notification.type] || 'bell'
   }
 
-  const getTypeEmoji = (type) => {
-    const emojis = {
-      trophy: '🏆',
-      friend_request: '👥',
-      friend_accepted: '🤝',
-      recipe_shared: '🍽️',
-      recipe_liked: '❤️',
-      recipe_liked_stats: '❤️',
-      cooking_reminder: '⏰',
-      system: '🔔',
-      error: '⚠️',
-      success: '✅'
-    }
-    return emojis[type] || '🔔'
-  }
-
-  const getNotificationAction = (notification) => {
-    const { data } = notification
-    if (data?.recipeId && data?.type === 'like') {
-      return () => window.location.href = `/recipe/${data.recipeId}`
-    }
-    if (data?.recipeId && data?.type === 'like_with_stats') {
-      return () => window.location.href = `/recipe/${data.recipeId}#likes-details`
-    }
-    if (data?.recipeId && data?.type === 'comment') {
-      return () => window.location.href = `/recipe/${data.recipeId}#comments`
-    }
+  const targetFor = ({ type, data }) => {
+    if (data?.recipeId) return `/recipe/${data.recipeId}${data.type === 'comment' ? '#comments' : ''}`
+    if (type === 'friend_request') return '/amis?tab=demandes'
+    if (type === 'friend_accepted') return '/amis'
+    if (type === 'trophy') return '/profil?tab=trophies'
     return null
   }
 
-  const formatNotificationBody = (notification) => {
-    const { data, body } = notification
-
-    // Notification de like enrichie
-    if (data?.type === 'like_with_stats' && data?.recentLikers) {
-      return (
-        <div className={styles.enrichedNotificationBody}>
-          <div className={styles.mainText}>{body}</div>
-          {data.recentLikers.length > 0 && (
-            <div className={styles.likersPreview}>
-              <div className={styles.likersAvatars}>
-                {data.recentLikers.map((liker, index) => (
-                  <span key={index} className={styles.likerAvatar} title={liker.user_name}>
-                    {liker.user_name?.charAt(0).toUpperCase() || '👤'}
-                  </span>
-                ))}
-              </div>
-              <div className={styles.likersText}>
-                {data.totalLikes} like{data.totalLikes > 1 ? 's' : ''} au total
-              </div>
-            </div>
-          )}
-        </div>
-      )
-    }
-    
-    return body
+  const follow = (target) => {
+    setIsOpen(false)
+    router.push(target)
   }
 
-  const isPermissionWarningVisible = permissionStatus?.supported && !permissionStatus.isGranted
-  const isPermissionUnsupported = permissionStatus?.supported === false
-
-  const filteredNotifications = getFilteredNotifications()
-
-  // Si le composant n'est pas encore initialisé, afficher un placeholder
-  if (!isInitialized) {
-    return (
-      <div className={styles.notificationCenter}>
-        <button className={styles.bellButton} disabled>
-          <span className={styles.bellIcon}>🔔</span>
-        </button>
-      </div>
-    )
-  }
+  const visible = getFilteredNotifications()
+  const askPermission = permissionStatus?.supported && !permissionStatus.isGranted
+  // Les anciennes notifications commencent par un emoji : on ne garde que le texte
+  const clean = (text) => String(text || '').replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '')
 
   return (
-    <div className={styles.notificationCenter}>
-      {/* Bouton cloche */}
+    <>
       <button
-        ref={bellRef}
-        onClick={handleToggle}
-        className={`${styles.bellButton} ${isOpen ? styles.active : ''}`}
-        aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} non lues)` : ''}`}
-        title={`${unreadCount} notification${unreadCount > 1 ? 's' : ''} non lue${unreadCount > 1 ? 's' : ''}`}
+        type="button"
+        className="c-iconbtn c-iconbtn--band"
+        onClick={handleOpen}
+        aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} non lue${unreadCount > 1 ? 's' : ''}` : 'Notifications'}
       >
-        <span className={styles.bellIcon}>🔔</span>
-        {unreadCount > 0 && (
-          <span className={styles.badge} aria-hidden="true">
-            {unreadCount > 99 ? '99+' : unreadCount}
-          </span>
-        )}
-        {isPermissionWarningVisible && unreadCount === 0 && (
-          <span
-            className={styles.permissionBadge}
-            aria-hidden="true"
-            title="Activez les notifications"
-          >
-            !
-          </span>
-        )}
+        <Icon name="bell" />
+        {unreadCount > 0 && <span className="c-iconbtn__dot">{unreadCount > 9 ? '9+' : unreadCount}</span>}
       </button>
 
-      {/* Panel des notifications */}
-      {isOpen && (
-        <div ref={panelRef} className={styles.notificationPanel}>
-          {/* Header */}
-          <div className={styles.panelHeader}>
-            <h3 className={styles.panelTitle}>
-              <span className={styles.titleIcon}>🔔</span>
-              Notifications
-            </h3>
-            <div className={styles.headerActions}>
-              <button
-                onClick={handleClearAll}
-                className={styles.clearAllBtn}
-                title="Supprimer toutes"
-                disabled={notifications.length === 0}
-              >
-                🗑️
+      <Sheet open={isOpen} onClose={() => setIsOpen(false)} title="Notifications">
+        {askPermission && (
+          <div className="c-note" style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+            <span style={{ flex: 1 }}>
+              {permissionStatus.permission === 'denied'
+                ? 'Les notifications sont bloquées. Autorise COCO dans les réglages du navigateur.'
+                : 'Reçois les j’aime et les commentaires même quand COCO est fermé.'}
+            </span>
+            {permissionStatus.canRequest && (
+              <button type="button" className="c-btn c-btn--sm" onClick={handleRequestPermission} disabled={isRequestingPermission}>
+                {isRequestingPermission ? 'Un instant…' : 'Activer'}
               </button>
-            </div>
-          </div>
-
-          {isPermissionUnsupported && (
-            <div className={`${styles.permissionBanner} ${styles.permissionBannerWarning}`}>
-              <div className={styles.permissionInfo}>
-                <strong>Notifications indisponibles</strong>
-                <span>Votre navigateur ne supporte pas l'affichage des notifications.</span>
-              </div>
-            </div>
-          )}
-
-          {!isPermissionUnsupported && isPermissionWarningVisible && (
-            <div className={styles.permissionBanner}>
-              <div className={styles.permissionInfo}>
-                <strong>Activez les notifications</strong>
-                <span>
-                  {permissionStatus?.permission === 'denied'
-                    ? "Autorisez les notifications COCO dans les réglages de votre navigateur."
-                    : 'Recevez vos alertes de likes et commentaires en temps réel.'}
-                </span>
-                {permissionStatus?.permission === 'denied' && !permissionStatus?.canRequest && (
-                  <span className={styles.permissionHint}>
-                    Ouvrez les préférences du navigateur puis autorisez COCO à envoyer des notifications.
-                  </span>
-                )}
-              </div>
-              {permissionStatus?.canRequest && (
-                <button
-                  onClick={handleRequestPermission}
-                  className={styles.permissionAction}
-                  disabled={isRequestingPermission}
-                >
-                  {isRequestingPermission ? 'Patientez…' : 'Activer'}
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* Filtres */}
-          <div className={styles.filterTabs}>
-            <button
-              onClick={() => setFilter('all')}
-              className={`${styles.filterTab} ${filter === 'all' ? styles.active : ''}`}
-            >
-              Toutes ({notifications.length})
-            </button>
-            <button
-              onClick={() => setFilter('likes')}
-              className={`${styles.filterTab} ${filter === 'likes' ? styles.active : ''}`}
-            >
-              ❤️ Likes ({notifications.filter(n => n.type === 'recipe_liked' || n.type === 'recipe_liked_stats').length})
-            </button>
-            <button
-              onClick={() => setFilter('comments')}
-              className={`${styles.filterTab} ${filter === 'comments' ? styles.active : ''}`}
-            >
-              💬 Commentaires ({notifications.filter(n => n.data?.type === 'comment').length})
-            </button>
-          </div>
-
-          {/* Liste des notifications */}
-          <div className={styles.notificationsList}>
-            {loading ? (
-              <div className={styles.loading}>
-                <div className={styles.loadingSpinner}></div>
-                <span>Chargement...</span>
-              </div>
-            ) : filteredNotifications.length === 0 ? (
-              <div className={styles.emptyState}>
-                <div className={styles.emptyIcon}>
-                  {filter === 'likes' ? '❤️' : filter === 'comments' ? '💬' : '🔔'}
-                </div>
-                <p className={styles.emptyMessage}>
-                  {filter === 'likes' ? 'Aucun like reçu' : 
-                   filter === 'comments' ? 'Aucun commentaire reçu' : 
-                   'Aucune notification'}
-                </p>
-              </div>
-            ) : (
-              filteredNotifications.map((notification) => {
-                const handleClick = getNotificationAction(notification)
-                return (
-                  <div
-                    key={notification.id}
-                    className={`${styles.notificationItem} ${!notification.read ? styles.unread : ''} ${handleClick ? styles.clickable : ''}`}
-                    onClick={handleClick}
-                  >
-                    <div className={styles.notificationIcon}>
-                      {getTypeEmoji(notification.type)}
-                    </div>
-                    <div className={styles.notificationContent}>
-                      <div className={styles.notificationTitle}>
-                        {notification.title}
-                      </div>
-                      <div className={styles.notificationBody}>
-                        {formatNotificationBody(notification)}
-                      </div>
-                      <div className={styles.notificationTime}>
-                        {formatTimestamp(notification.timestamp)}
-                      </div>
-                    </div>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        handleDeleteNotification(notification.id)
-                      }}
-                      className={styles.deleteBtn}
-                      title="Supprimer"
-                      aria-label="Supprimer cette notification"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                )
-              })
             )}
           </div>
+        )}
 
-          {/* Footer */}
-          {filteredNotifications.length > 0 && (
-            <div className={styles.panelFooter}>
-              <div className={styles.notificationCount}>
-                {filteredNotifications.length} notification{filteredNotifications.length > 1 ? 's' : ''}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
+        <Segmented
+          label="Filtrer les notifications"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: 'all', label: 'Toutes' },
+            { value: 'likes', label: 'J’aime' },
+            { value: 'comments', label: 'Commentaires' }
+          ]}
+        />
+
+        {loading ? <Loading label="On relève le courrier" /> : visible.length === 0 ? (
+          <Empty
+            style={{ border: 0 }}
+            title={filter === 'likes' ? 'Pas encore de j’aime' : filter === 'comments' ? 'Pas encore de commentaire' : 'Rien de nouveau'}
+          >
+            Publie un plat : tes amis pourront l’aimer et le commenter.
+          </Empty>
+        ) : (
+          <ul style={{ marginTop: 8 }}>
+            {visible.map(notification => {
+              const target = targetFor(notification)
+              const Row = target ? 'button' : 'div'
+              return (
+                <li key={notification.id} className="c-notif">
+                  <Row
+                    className="c-notif__main"
+                    {...(target ? { type: 'button', onClick: () => follow(target) } : {})}
+                  >
+                    <span className="c-notif__icon" data-unread={!notification.read || undefined}><Icon name={iconFor(notification)} /></span>
+                    <span style={{ minWidth: 0 }}>
+                      <span className="c-notif__title">{clean(notification.title)}</span>
+                      {notification.body && <span className="c-notif__body">{clean(notification.body)}</span>}
+                      <span className="c-notif__time">{timeAgo(notification.timestamp)}</span>
+                    </span>
+                  </Row>
+                  <button type="button" className="c-iconbtn c-iconbtn--bare" aria-label="Supprimer cette notification" onClick={() => handleDeleteNotification(notification.id)}>
+                    <Icon name="close" size={18} />
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+
+        {notifications.length > 0 && (
+          <button type="button" className="c-link" style={{ marginTop: 8 }} onClick={() => { setIsOpen(false); setConfirmClear(true) }}>
+            Tout supprimer
+          </button>
+        )}
+      </Sheet>
+
+      <ConfirmSheet
+        open={confirmClear} onClose={() => setConfirmClear(false)} onConfirm={handleClearAll}
+        title="Supprimer toutes les notifications ?" text="Elles disparaissent pour de bon. Tes plats et tes commentaires ne bougent pas."
+        action="Tout supprimer"
+      />
+    </>
   )
 }
 
