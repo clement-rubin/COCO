@@ -1,259 +1,111 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import Head from 'next/head'
+import Link from 'next/link'
 import { useRouter } from 'next/router'
-import Layout from '../../components/Layout'
+import { useAuth } from '../../components/AuthContext'
+import { Avatar, BackButton, Band, Empty, ErrorNote, GridPhoto, Loading, plural, useSeasonData } from '../../components/ui'
 import { supabase } from '../../lib/supabase'
-import { logError, logInfo } from '../../utils/logger'
-import styles from '../../styles/PublicProfile.module.css'
+import { logError } from '../../utils/logger'
 
-const DEFAULT_PROFILE = {
-  display_name: 'Chef COCO',
-  bio: "Ce chef n'a pas encore partagé sa présentation.",
-  avatar_url: null
-}
+const PAGE_SIZE = 18
 
-function formatFullDate(value) {
-  if (!value) {
-    return null
-  }
-
-  try {
-    return new Date(value).toLocaleDateString('fr-FR', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric'
-    })
-  } catch (error) {
-    return null
-  }
-}
-
-function formatShortDate(value) {
-  if (!value) {
-    return null
-  }
-
-  try {
-    return new Date(value).toLocaleDateString('fr-FR')
-  } catch (error) {
-    return null
-  }
-}
-
-function truncate(text = '', length = 160) {
-  if (!text) {
-    return ''
-  }
-
-  if (text.length <= length) {
-    return text
-  }
-
-  return `${text.slice(0, length).trim()}…`
-}
-
-export default function PublicProfilePage() {
+export default function PublicProfile() {
   const router = useRouter()
   const { id } = router.query
+  const { user } = useAuth()
+  const { data: season } = useSeasonData()
+  const [person, setPerson] = useState(null)
+  const [dishes, setDishes] = useState([])
+  const [state, setState] = useState('loading')
+  const [more, setMore] = useState(false)
 
-  const [profile, setProfile] = useState(DEFAULT_PROFILE)
-  const [recipes, setRecipes] = useState([])
-  const [stats, setStats] = useState({
-    recipesCount: 0,
-    totalLikes: 0,
-    friendsCount: 0,
-    memberSince: null
-  })
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const fetchDishes = useCallback((from) => supabase.from('recipes')
+    .select('id, title, image, ingredients, description, created_at', { count: 'exact' })
+    .eq('user_id', id).order('created_at', { ascending: false }).range(from, from + PAGE_SIZE - 1), [id])
 
-  const initials = useMemo(() => {
-    return profile.display_name?.charAt(0)?.toUpperCase() || 'C'
-  }, [profile.display_name])
-
-  const loadPublicProfile = useCallback(
-    async (userId) => {
-      if (!userId) {
-        return
-      }
-
-      setLoading(true)
-      setError('')
-
-      try {
-        logInfo('Loading public profile', { userId: userId.substring(0, 8) })
-
-        const [profileResult, statsResponse, recipesResult] = await Promise.all([
-          supabase
-            .from('profiles')
-            .select('display_name, bio, avatar_url, created_at')
-            .eq('user_id', userId)
-            .maybeSingle(),
-          fetch(`/api/user-stats?user_id=${encodeURIComponent(userId)}`),
-          supabase
-            .from('recipes')
-            .select('id, title, category, created_at, likes_count, description')
-            .eq('user_id', userId)
-            .order('created_at', { ascending: false })
-        ])
-
-        if (profileResult.error && profileResult.error.code !== 'PGRST116') {
-          throw profileResult.error
-        }
-
-        const profileData = profileResult.data || {}
-        setProfile({
-          display_name: profileData.display_name || DEFAULT_PROFILE.display_name,
-          bio: profileData.bio || DEFAULT_PROFILE.bio,
-          avatar_url: profileData.avatar_url || DEFAULT_PROFILE.avatar_url
-        })
-
-        let resolvedStats = {}
-        if (statsResponse.ok) {
-          resolvedStats = await statsResponse.json()
-        }
-
-        const recipesData = recipesResult.error ? [] : recipesResult.data || []
-        const totalLikes = recipesData.reduce(
-          (sum, recipe) => sum + (recipe.likes_count || 0),
-          0
-        )
-
-        setStats({
-          recipesCount: resolvedStats.recipesCount ?? recipesData.length,
-          totalLikes,
-          friendsCount: resolvedStats.friendsCount ?? 0,
-          memberSince:
-            resolvedStats.memberSince || profileData.created_at || null
-        })
-
-        setRecipes(recipesData)
-      } catch (loadError) {
-        logError('Failed to load public profile', loadError, { userId })
-        setError("Impossible de charger ce profil pour le moment. Veuillez réessayer plus tard.")
-        setProfile(DEFAULT_PROFILE)
-        setRecipes([])
-        setStats({
-          recipesCount: 0,
-          totalLikes: 0,
-          friendsCount: 0,
-          memberSince: null
-        })
-      } finally {
-        setLoading(false)
-      }
-    },
-    []
-  )
-
-  useEffect(() => {
-    if (!router.isReady || !id) {
-      return
+  const load = useCallback(async () => {
+    setState('loading')
+    try {
+      const [profile, stats, recipes, liked] = await Promise.all([
+        supabase.from('profiles').select('display_name, bio, avatar_url, created_at').eq('user_id', id).maybeSingle(),
+        fetch(`/api/user-stats?user_id=${encodeURIComponent(id)}`).then(r => (r.ok ? r.json() : null)).catch(() => null),
+        fetchDishes(0),
+        supabase.from('recipes').select('likes_count').eq('user_id', id).gt('likes_count', 0)
+      ])
+      if (profile.error) throw profile.error
+      if (recipes.error) throw recipes.error
+      if (!profile.data && !recipes.count) return setState('missing')
+      setPerson({
+        name: profile.data?.display_name || 'Utilisateur',
+        bio: profile.data?.bio,
+        avatar: profile.data?.avatar_url,
+        since: profile.data?.created_at,
+        friends: stats?.friendsCount,
+        total: recipes.count,
+        likes: (liked.data || []).reduce((sum, r) => sum + r.likes_count, 0)
+      })
+      setDishes(recipes.data)
+      return setState('ready')
+    } catch (error) {
+      logError('Profil public', error, { userId: id })
+      return setState('error')
     }
+  }, [id, fetchDishes])
 
-    loadPublicProfile(id)
-  }, [router.isReady, id, loadPublicProfile])
+  useEffect(() => { if (id) load() }, [id, load])
 
-  const pageTitle = profile.display_name
-    ? `Profil de ${profile.display_name}`
-    : 'Profil utilisateur'
+  const showMore = async () => {
+    setMore(true)
+    const { data } = await fetchDishes(dishes.length)
+    if (data) setDishes(prev => [...prev, ...data.filter(d => !prev.some(p => p.id === d.id))])
+    setMore(false)
+  }
+
+  const rank = (season?.ranking.findIndex(r => r.user_id === id) ?? -1) + 1
+  const seasonCount = season?.ranking[rank - 1]?.count
 
   return (
-    <Layout title={pageTitle}>
-      <div className={styles.page}>
-        {loading ? (
-          <div className={styles.loadingCard}>
-            <div className={styles.spinner} />
-            <p>Chargement du profil…</p>
+    <div className="c-page">
+      <Head><title>{person ? `${person.name} · COCO` : 'Profil · COCO'}</title></Head>
+      <Band layout="page" style={{ minHeight: 150, boxSizing: 'border-box' }}>
+        <div className="c-band__bar"><BackButton fallback="/explorer" /></div>
+      </Band>
+
+      {state === 'loading' && <Loading />}
+      {state === 'error' && <ErrorNote style={{ margin: 16 }} onRetry={load}>Ce profil n’a pas pu se charger.</ErrorNote>}
+      {state === 'missing' && <Empty style={{ margin: 16 }} title="Ce profil n’existe pas" action={<Link className="c-btn" href="/explorer">Explorer les plats</Link>}>Le lien est peut-être incomplet.</Empty>}
+
+      {state === 'ready' && (
+        <>
+          <section className="c-who">
+            <Avatar name={person.name} src={person.avatar} userId={id} me={id === user?.id} size={96} />
+            <h1>{person.name}</h1>
+            {person.since && <p className="c-muted" style={{ marginTop: 2, fontSize: 15 }}>Sur COCO depuis {new Date(person.since).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</p>}
+            {person.bio && <p className="c-text" style={{ maxWidth: '44ch', margin: '8px auto 0', overflowWrap: 'anywhere' }}>{person.bio}</p>}
+          </section>
+
+          <div className="c-card c-stats">
+            <div><b>{person.total}</b><span>{person.total > 1 ? 'plats' : 'plat'}</span></div>
+            {person.friends > 0 && <div><b>{person.friends}</b><span>{person.friends > 1 ? 'amis' : 'ami'}</span></div>}
+            <div><b>{person.likes}</b><span>j’aime reçus</span></div>
           </div>
-        ) : error ? (
-          <div className={styles.errorCard}>{error}</div>
-        ) : (
-          <>
-            <section className={styles.headerCard}>
-              <div className={styles.avatarWrapper}>
-                {profile.avatar_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={profile.avatar_url}
-                    alt={`Avatar de ${profile.display_name}`}
-                    className={styles.avatarImage}
-                  />
-                ) : (
-                  <div className={styles.avatarFallback}>{initials}</div>
-                )}
-              </div>
-              <div className={styles.identity}>
-                <h1 className={styles.name}>{profile.display_name}</h1>
-                <p className={styles.memberSince}>
-                  {stats.memberSince
-                    ? `Membre depuis le ${formatFullDate(stats.memberSince)}`
-                    : 'Membre de la communauté COCO'}
-                </p>
-                <p className={styles.bio}>{profile.bio}</p>
-              </div>
-            </section>
+          {rank > 0 && (
+            <Link href="/progression#classement" className="c-note" style={{ display: 'block', margin: '14px 16px 0' }}>
+              {rank === 1 ? '1er' : `${rank}e`} du classement de la saison avec {plural(seasonCount, 'plat')}
+            </Link>
+          )}
 
-            <section className={styles.statsSection}>
-              <article className={styles.statCard}>
-                <span className={styles.statLabel}>Recettes publiées</span>
-                <span className={styles.statValue}>{stats.recipesCount}</span>
-                <span className={styles.statHint}>Depuis ses débuts</span>
-              </article>
-              <article className={styles.statCard}>
-                <span className={styles.statLabel}>Likes cumulés</span>
-                <span className={styles.statValue}>{stats.totalLikes}</span>
-                <span className={styles.statHint}>Applaudissements reçus</span>
-              </article>
-              <article className={styles.statCard}>
-                <span className={styles.statLabel}>Amis</span>
-                <span className={styles.statValue}>{stats.friendsCount}</span>
-                <span className={styles.statHint}>Liens culinaires</span>
-              </article>
-            </section>
-
-            <section className={styles.recipesSection}>
-              <div className={styles.recipesHeader}>
-                <h2 className={styles.recipesTitle}>Recettes partagées</h2>
-                <span className={styles.recipeCount}>
-                  {stats.recipesCount === 0
-                    ? 'Aucune recette publiée pour le moment'
-                    : `${stats.recipesCount} recette${
-                        stats.recipesCount > 1 ? 's' : ''
-                      }`}
-                </span>
-              </div>
-
-              {recipes.length === 0 ? (
-                <div className={styles.emptyState}>
-                  <p>Ce chef n'a pas encore publié de recette. Revenez bientôt !</p>
-                </div>
-              ) : (
-                <ul className={styles.recipeList}>
-                  {recipes.map((recipe) => (
-                    <li key={recipe.id} className={styles.recipeCard}>
-                      <div className={styles.recipeHeader}>
-                        <h3 className={styles.recipeTitle}>{recipe.title}</h3>
-                        <span className={styles.recipeDate}>
-                          {formatShortDate(recipe.created_at)}
-                        </span>
-                      </div>
-                      {recipe.description && (
-                        <p className={styles.recipeDescription}>
-                          {truncate(recipe.description)}
-                        </p>
-                      )}
-                      <div className={styles.recipeMeta}>
-                        <span>📂 {recipe.category || 'Autre'}</span>
-                        <span>❤️ {recipe.likes_count || 0}</span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </>
-        )}
-      </div>
-    </Layout>
+          <section className="c-section">
+            <h2 className="c-h2">Ses plats</h2>
+            {dishes.length === 0
+              ? <Empty style={{ marginTop: 12 }} title="Pas encore de plat">Ils s’afficheront ici dès la première publication.</Empty>
+              : <div className="c-grid" style={{ marginTop: 12 }}>{dishes.map(d => <GridPhoto key={d.id} recipe={d} />)}</div>}
+            {dishes.length < person.total && dishes.length > 0 && (
+              <button type="button" className="c-btn c-btn--plain c-btn--block" style={{ marginTop: 18 }} disabled={more} onClick={showMore}>{more ? 'Un instant…' : 'Voir plus'}</button>
+            )}
+          </section>
+        </>
+      )}
+    </div>
   )
 }

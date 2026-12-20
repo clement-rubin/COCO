@@ -687,7 +687,10 @@ export default async function handler(req, res) {
             image: data.image || null,
             author: authorName,
             user_id: data.user_id?.trim() || null,
-            ingredients: [],
+            // Mode express : seuls les produits du moment cochés sont enregistrés
+            ingredients: Array.isArray(data.ingredients)
+              ? data.ingredients.filter(item => typeof item === 'string' && item.trim()).slice(0, 12)
+              : [],
             instructions: [],
             category: 'Photo partagée',
             difficulty: 'Facile',
@@ -845,6 +848,7 @@ export default async function handler(req, res) {
           ingredients: ingredients,
           instructions: instructions,
           difficulty: data.difficulty && typeof data.difficulty === 'string' ? data.difficulty.trim() : 'Facile',
+          servings: data.servings ? String(data.servings) : null,
           created_at: new Date().toISOString(),
           form_mode: formMode
         }
@@ -1022,9 +1026,12 @@ export default async function handler(req, res) {
           updated_at: new Date().toISOString()
         }
 
-        // Nettoyer les champs vides
+        // Nettoyer les champs vides, sauf ceux qu'on a le droit de vider
+        const clearable = { description: '', prepTime: null, cookTime: null }
         Object.keys(updateData).forEach(key => {
-          if (updateData[key] === null || updateData[key] === undefined || updateData[key] === '') {
+          if (key in clearable && !updateData[key]) {
+            updateData[key] = clearable[key]
+          } else if (updateData[key] === null || updateData[key] === undefined || updateData[key] === '') {
             delete updateData[key]
           }
         })

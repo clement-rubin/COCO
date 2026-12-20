@@ -1,796 +1,262 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import Head from 'next/head'
+import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useAuth } from '../components/AuthContext'
-import Layout from '../components/Layout'
-import TrophySection from '../components/TrophySection'
-import { logError, logInfo, logUserInteraction } from '../utils/logger'
-import { getUserStatsComplete, updateProfileWithTrophySync } from '../utils/profileUtils'
-import styles from '../styles/ProfilePage.module.css'
+import Trophies from '../components/Trophies'
+import {
+  Avatar, Band, Empty, ErrorNote, GridPhoto, Icon, LevelCard, Loading, SectionTitle, Segmented, Sheet,
+  openAssistant, toast, useLevel, useSeason, useSeasonData
+} from '../components/ui'
+import { SeasonMedal } from '../components/ui/Medals'
+import { RULES } from '../lib/season'
+import { supabase } from '../lib/supabase'
+import { logError, logUserInteraction } from '../utils/logger'
+import { updateProfileWithValidation } from '../utils/profileUtils'
 
-// Accord singulier / pluriel des compteurs (0 et 1 au singulier en français)
-const plural = (n, one, many) => (Number(n) > 1 ? many : one)
+const TABS = ['overview', 'recipes', 'trophies']
+const FIELDS = { display_name: '', bio: '', location: '', website: '', phone: '', date_of_birth: '', is_private: false }
+const fromProfile = (profile) => Object.fromEntries(Object.entries(FIELDS).map(([key, empty]) => [key, profile?.[key] || empty]))
+const longDate = (value) => (value ? new Date(value).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : null)
 
-const tabs = [
-  { id: 'overview', label: 'Profil' },
-  { id: 'recipes', label: 'Recettes' },
-  { id: 'trophies', label: 'Trophées' }
-]
-
-const TAB_IDS = tabs.map((tab) => tab.id)
-
-const PROFILE_FIELDS = ['display_name', 'bio', 'location', 'website', 'phone', 'date_of_birth']
-
-const tipDefinitions = [
-  { key: 'display_name', message: 'Ajoutez un nom affiché' },
-  { key: 'bio', message: 'Partagez une courte bio' },
-  { key: 'location', message: 'Précisez votre ville' },
-  { key: 'website', message: 'Ajoutez un lien vers vos réseaux' },
-  { key: 'phone', message: 'Indiquez un moyen de contact' }
-]
-
-function calculateProfileCompleteness(formData = {}) {
-  const fieldsCompleted = PROFILE_FIELDS.filter((field) => {
-    const value = formData[field]
-    if (!value) {
-      return false
-    }
-    if (typeof value === 'string') {
-      return value.trim().length > 0
-    }
-    return true
-  })
-  return Math.round((fieldsCompleted.length / PROFILE_FIELDS.length) * 100)
-}
-
-function formatDate(value) {
-  if (!value) {
-    return null
-  }
-  try {
-    return new Date(value).toLocaleDateString('fr-FR')
-  } catch (error) {
-    return value
-  }
-}
-
-function normaliseDateInput(value) {
-  if (!value) {
-    return ''
-  }
-  if (value.includes('T')) {
-    return value.split('T')[0]
-  }
-  return value
-}
-
-export default function Profil() {
-  const router = useRouter()
-  const { user, loading: authLoading } = useAuth()
-  const [profile, setProfile] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [userRecipes, setUserRecipes] = useState([])
-  const [userStats, setUserStats] = useState({
-    recipesCount: 0,
-    likesReceived: 0,
-    friendsCount: 0,
-    trophyPoints: 0,
-    trophiesUnlocked: 0,
-    profileCompleteness: 0,
-    daysSinceRegistration: 0,
-    memberSince: null
-  })
-  const [isEditing, setIsEditing] = useState(false)
-  const [editForm, setEditForm] = useState({
-    display_name: '',
-    bio: '',
-    location: '',
-    website: '',
-    date_of_birth: '',
-    phone: '',
-    is_private: false
-  })
-  const [activeTab, setActiveTab] = useState(tabs[0].id)
-  const [validationErrors, setValidationErrors] = useState({})
-  const [saveSuccess, setSaveSuccess] = useState(false)
-  const [newTrophies, setNewTrophies] = useState([])
+function EditSheet({ open, onClose, profile, userId, onSaved }) {
+  const [form, setForm] = useState(FIELDS)
+  const [errors, setErrors] = useState({})
+  const [failure, setFailure] = useState(false)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    if (!router.isReady) {
-      return
-    }
-    const queryTab = router.query.tab
-    const requestedTab = Array.isArray(queryTab) ? queryTab[0] : queryTab
-    if (requestedTab && TAB_IDS.includes(requestedTab) && requestedTab !== activeTab) {
-      setActiveTab(requestedTab)
-    }
-  }, [router.isReady, router.query.tab, activeTab])
+    if (open) { setForm(fromProfile(profile)); setErrors({}); setFailure(false) }
+  }, [open, profile])
 
-  const loadUserStats = useCallback(
-    async (profileData, recipesData) => {
-      if (!user) {
+  const save = async (event) => {
+    event.preventDefault()
+    setSaving(true)
+    setErrors({})
+    setFailure(false)
+    try {
+      const result = await updateProfileWithValidation(userId, form)
+      if (!result.success) {
+        const invalid = result.validation?.errors || {}
+        if (/déjà utilisé/.test(result.error || '')) invalid.display_name = 'Ce nom est déjà pris.'
+        if (!Object.keys(invalid).length) throw new Error(result.error || 'Profil non enregistré')
+        setErrors(invalid)
         return
       }
-      try {
-        const statsData = await getUserStatsComplete(user.id)
-        const recipesCount = Array.isArray(recipesData) ? recipesData.length : 0
-        setUserStats({
-          recipesCount,
-          likesReceived: statsData.likesReceived || 0,
-          friendsCount: statsData.friendsCount || 0,
-          trophyPoints: statsData.trophyPoints || 0,
-          trophiesUnlocked: statsData.trophiesUnlocked || 0,
-          profileCompleteness: calculateProfileCompleteness(profileData || {}),
-          daysSinceRegistration: statsData.daysSinceRegistration || 0,
-          memberSince: user?.created_at ? formatDate(user.created_at) : null
-        })
-        logInfo('User stats loaded', {
-          userId: user.id,
-          recipesCount,
-          friendsCount: statsData.friendsCount || 0
-        })
-      } catch (statsError) {
-        logError('Failed to load user stats', statsError)
-        setUserStats({
-          recipesCount: Array.isArray(recipesData) ? recipesData.length : 0,
-          likesReceived: 0,
-          friendsCount: 0,
-          trophyPoints: 0,
-          trophiesUnlocked: 0,
-          profileCompleteness: calculateProfileCompleteness(profileData || {}),
-          daysSinceRegistration: 0,
-          memberSince: user?.created_at ? formatDate(user.created_at) : null
-        })
-      }
-    },
-    [user]
-  )
-
-  const loadUserProfile = useCallback(async () => {
-    if (!user) {
-      return
-    }
-    try {
-      setLoading(true)
-      setError('')
-      setSaveSuccess(false)
-
-      const profileResponse = await fetch(`/api/profile?user_id=${user.id}`)
-      let profileData = null
-      if (profileResponse.ok) {
-        profileData = await profileResponse.json()
-        setProfile(profileData)
-        setEditForm({
-          display_name: profileData.display_name || '',
-          bio: profileData.bio || '',
-          location: profileData.location || '',
-          website: profileData.website || '',
-          date_of_birth: profileData.date_of_birth || '',
-          phone: profileData.phone || '',
-          is_private: profileData.is_private || false
-        })
-      } else {
-        logError('Failed to load user profile', new Error(`HTTP ${profileResponse.status}`), {
-          userId: user.id
-        })
-        setProfile(null)
-        setEditForm({
-          display_name: '',
-          bio: '',
-          location: '',
-          website: '',
-          date_of_birth: '',
-          phone: '',
-          is_private: false
-        })
-      }
-
-      let recipesList = []
-      try {
-        const recipesResponse = await fetch(`/api/recipes?user_id=${user.id}&limit=6`)
-        if (recipesResponse.ok) {
-          const data = await recipesResponse.json()
-          recipesList = Array.isArray(data) ? data : []
-          setUserRecipes(recipesList)
-        } else {
-          logError('Failed to load user recipes', new Error(`HTTP ${recipesResponse.status}`), {
-            userId: user.id
-          })
-          setUserRecipes([])
-        }
-      } catch (recipesError) {
-        logError('Failed to load user recipes', recipesError, { userId: user.id })
-        setUserRecipes([])
-      }
-
-      await loadUserStats(profileData || {}, recipesList)
-
-      logInfo('User profile loaded', {
-        userId: user.id,
-        hasProfile: !!profileData,
-        recipesCount: recipesList.length
-      })
-    } catch (loadError) {
-      logError('Failed to load user profile', loadError)
-      setError('Impossible de charger votre profil. Veuillez réessayer.')
-    } finally {
-      setLoading(false)
-    }
-  }, [user, loadUserStats])
-
-  useEffect(() => {
-    if (authLoading) {
-      return
-    }
-    if (!user) {
-      logUserInteraction('REDIRECT_TO_LOGIN', 'profil', {
-        reason: 'user_not_authenticated',
-        targetPage: '/profil'
-      })
-      router.push('/login?redirect=' + encodeURIComponent('/profil'))
-      return
-    }
-    loadUserProfile()
-  }, [authLoading, user, router, loadUserProfile])
-
-  const handleTabChange = (tabId) => {
-    if (tabId === activeTab) {
-      return
-    }
-    setActiveTab(tabId)
-    if (!router.isReady) {
-      return
-    }
-    const nextQuery = { ...router.query }
-    if (tabId === tabs[0].id) {
-      delete nextQuery.tab
-    } else {
-      nextQuery.tab = tabId
-    }
-    router.replace({ pathname: router.pathname, query: nextQuery }, undefined, { shallow: true })
-  }
-
-  const handleEditClick = () => {
-    if (!profile) {
-      return
-    }
-    setValidationErrors({})
-    setIsEditing(true)
-    logUserInteraction('EDIT_PROFILE_OPEN', 'profil-header', { userId: user?.id })
-  }
-
-  const handleCancelEdit = () => {
-    if (profile) {
-      setEditForm({
-        display_name: profile.display_name || '',
-        bio: profile.bio || '',
-        location: profile.location || '',
-        website: profile.website || '',
-        date_of_birth: profile.date_of_birth || '',
-        phone: profile.phone || '',
-        is_private: profile.is_private || false
-      })
-    }
-    setValidationErrors({})
-    setIsEditing(false)
-  }
-
-  const handleFieldChange = (field) => (event) => {
-    const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value
-    setEditForm((prev) => ({
-      ...prev,
-      [field]: value
-    }))
-  }
-
-  const handleSaveProfile = async () => {
-    if (!user) {
-      return
-    }
-    try {
-      setSaving(true)
-      setValidationErrors({})
-      setError('')
-      setSaveSuccess(false)
-
-      const result = await updateProfileWithTrophySync(user.id, editForm)
-
-      if (result.success) {
-        setProfile(result.profile)
-        setIsEditing(false)
-        setSaveSuccess(true)
-        setNewTrophies(result.newTrophies || [])
-        await loadUserStats(result.profile || {}, userRecipes)
-        logUserInteraction('UPDATE_PROFILE', 'profil-form', {
-          userId: user.id,
-          newTrophies: result.newTrophies?.length || 0
-        })
-        setTimeout(() => setSaveSuccess(false), 2500)
-      } else {
-        if (result.validation?.errors) {
-          setValidationErrors(result.validation.errors)
-        }
-        throw new Error(result.error || 'Profil non mis a jour')
-      }
-    } catch (saveError) {
-      logError('Failed to save profile', saveError)
-      setError('Impossible de sauvegarder le profil. Veuillez réessayer.')
+      onSaved(result.profile, result.newTrophies || [])
+      logUserInteraction('UPDATE_PROFILE', 'profil-form', { userId })
+    } catch (error) {
+      logError('Enregistrement du profil', error)
+      setFailure(true)
     } finally {
       setSaving(false)
     }
   }
 
-  const handleFormSubmit = (event) => {
-    event.preventDefault()
-    handleSaveProfile()
-  }
-
-  const handleViewAllRecipes = () => {
-    logUserInteraction('VIEW_ALL_RECIPES', 'profil-recettes', {
-      userId: user?.id,
-      totalRecipes: userRecipes.length
-    })
-    router.push('/mes-recettes')
-  }
-
-  const profileInitial = useMemo(() => {
-    const source =
-      profile?.display_name ||
-      user?.user_metadata?.display_name ||
-      user?.email ||
-      'U'
-    return source.trim().charAt(0).toUpperCase()
-  }, [profile, user])
-
-  const displayName = useMemo(() => {
-    if (profile?.display_name) {
-      return profile.display_name
-    }
-    if (user?.user_metadata?.display_name) {
-      return user.user_metadata.display_name
-    }
-    if (user?.email) {
-      return user.email.split('@')[0]
-    }
-    return 'Utilisateur'
-  }, [profile, user])
-
-  const infoItems = useMemo(
-    () => [
-      { label: 'Email', value: user?.email || 'Non renseigné' },
-      { label: 'Nom affiché', value: profile?.display_name || 'Non renseigné' },
-      { label: 'Biographie', value: profile?.bio || 'Non renseignée' },
-      { label: 'Ville', value: profile?.location || 'Non renseignée' },
-      {
-        label: 'Site web',
-        value: profile?.website || 'Non renseigné',
-        isLink: !!profile?.website
-      },
-      { label: 'Téléphone', value: profile?.phone || 'Non renseigné' },
-      {
-        label: 'Date de naissance',
-        value: formatDate(profile?.date_of_birth) || 'Non renseignée'
-      },
-      {
-        label: 'Confidentialité',
-        value: profile?.is_private ? 'Profil privé' : 'Profil public'
-      },
-      { label: 'Membre depuis', value: userStats.memberSince || 'Non renseigné' }
-    ],
-    [profile, user, userStats.memberSince]
-  )
-
-  const missingFields = useMemo(
-    () =>
-      tipDefinitions.filter((tip) => {
-        const value = profile?.[tip.key]
-        if (!value) {
-          return true
-        }
-        if (typeof value === 'string') {
-          return value.trim().length === 0
-        }
-        return false
-      }),
-    [profile]
-  )
-
-  const statsItems = useMemo(
-    () => [
-      { label: plural(userStats.recipesCount, 'Recette', 'Recettes'), value: userStats.recipesCount },
-      { label: plural(userStats.friendsCount, 'Ami', 'Amis'), value: userStats.friendsCount },
-      { label: plural(userStats.likesReceived, 'J’aime reçu', 'J’aime reçus'), value: userStats.likesReceived },
-      { label: plural(userStats.trophiesUnlocked, 'Trophée', 'Trophées'), value: userStats.trophiesUnlocked },
-      { label: 'Profil complet', value: `${userStats.profileCompleteness}%` }
-    ],
-    [userStats]
-  )
-
-  if (authLoading) {
-    return null
-  }
-
-  if (!user) {
-    return null
-  }
-
-  if (!loading && !profile && error) {
+  const field = (key, label, props = {}) => {
+    const Tag = props.rows ? 'textarea' : 'input'
     return (
-      <Layout title="Mon profil - COCO">
-        <div className={styles.page}>
-          <div className={styles.content}>
-            <div className={`${styles.message} ${styles.messageError}`}>
-              {error}
-            </div>
-            <button
-              type="button"
-              className={`${styles.button} ${styles.buttonPrimary}`}
-              onClick={loadUserProfile}
-            >
-              Reessayer
-            </button>
-          </div>
-        </div>
-      </Layout>
+      <div className="c-field">
+        <label className="c-field__label" htmlFor={`p-${key}`}>{label}</label>
+        <Tag
+          id={`p-${key}`} className="c-input" value={form[key]} aria-invalid={!!errors[key] || undefined} aria-describedby={errors[key] ? `e-${key}` : undefined}
+          onChange={(e) => setForm(prev => ({ ...prev, [key]: e.target.value }))} {...props}
+        />
+        {errors[key] && <p className="c-field__error" id={`e-${key}`} role="alert">{errors[key]}</p>}
+      </div>
     )
   }
-
-  if (loading) {
-    return (
-      <Layout title="Mon profil - COCO">
-        <div className={styles.page}>
-          <div className={styles.content}>
-            <div className={styles.loading}>
-              <div className={styles.spinner} />
-              <span>Chargement du profil...</span>
-            </div>
-          </div>
-        </div>
-      </Layout>
-    )
-  }
-
-  const renderOverview = () => {
-    if (isEditing) {
-      return (
-        <form className={styles.form} onSubmit={handleFormSubmit}>
-          <div className={styles.formRow}>
-            <label className={styles.label} htmlFor="display_name">
-              Nom affiché
-            </label>
-            <input
-              id="display_name"
-              type="text"
-              className={styles.input}
-              value={editForm.display_name}
-              onChange={handleFieldChange('display_name')}
-              placeholder="Votre nom"
-            />
-            {validationErrors.display_name && (
-              <p className={styles.validation}>{validationErrors.display_name}</p>
-            )}
-          </div>
-
-          <div className={styles.formRow}>
-            <label className={styles.label} htmlFor="bio">
-              Biographie
-            </label>
-            <textarea
-              id="bio"
-              className={styles.textarea}
-              value={editForm.bio}
-              onChange={handleFieldChange('bio')}
-              placeholder="Parlez de votre cuisine préférée"
-            />
-            {validationErrors.bio && (
-              <p className={styles.validation}>{validationErrors.bio}</p>
-            )}
-          </div>
-
-          <div className={styles.formRow}>
-            <label className={styles.label} htmlFor="location">
-              Ville
-            </label>
-            <input
-              id="location"
-              type="text"
-              className={styles.input}
-              value={editForm.location}
-              onChange={handleFieldChange('location')}
-              placeholder="Lille, Paris..."
-            />
-          </div>
-
-          <div className={styles.formRow}>
-            <label className={styles.label} htmlFor="website">
-              Site web
-            </label>
-            <input
-              id="website"
-              type="url"
-              className={styles.input}
-              value={editForm.website}
-              onChange={handleFieldChange('website')}
-              placeholder="https://..."
-            />
-            {validationErrors.website && (
-              <p className={styles.validation}>{validationErrors.website}</p>
-            )}
-          </div>
-
-          <div className={styles.formRow}>
-            <label className={styles.label} htmlFor="phone">
-              Telephone
-            </label>
-            <input
-              id="phone"
-              type="tel"
-              className={styles.input}
-              value={editForm.phone}
-              onChange={handleFieldChange('phone')}
-              placeholder="+33..."
-            />
-            {validationErrors.phone && (
-              <p className={styles.validation}>{validationErrors.phone}</p>
-            )}
-          </div>
-
-          <div className={styles.formRow}>
-            <label className={styles.label} htmlFor="date_of_birth">
-              Date de naissance
-            </label>
-            <input
-              id="date_of_birth"
-              type="date"
-              className={styles.input}
-              value={normaliseDateInput(editForm.date_of_birth)}
-              onChange={handleFieldChange('date_of_birth')}
-            />
-            {validationErrors.date_of_birth && (
-              <p className={styles.validation}>{validationErrors.date_of_birth}</p>
-            )}
-          </div>
-
-          <div className={`${styles.formRow} ${styles.checkboxRow}`}>
-            <input
-              id="is_private"
-              type="checkbox"
-              checked={!!editForm.is_private}
-              onChange={handleFieldChange('is_private')}
-            />
-            <label className={styles.label} htmlFor="is_private">
-              Rendre mon profil prive
-            </label>
-          </div>
-
-          <div className={styles.panelActions}>
-            <button
-              type="button"
-              className={styles.button}
-              onClick={handleCancelEdit}
-              disabled={saving}
-            >
-              Annuler
-            </button>
-            <button
-              type="submit"
-              className={`${styles.button} ${styles.buttonPrimary}`}
-              disabled={saving}
-            >
-              {saving ? 'Enregistrement...' : 'Enregistrer'}
-            </button>
-          </div>
-        </form>
-      )
-    }
-
-    return (
-      <>
-        <div className={styles.infoGrid}>
-          {infoItems.map((item) => (
-            <div className={styles.infoItem} key={item.label}>
-              <span className={styles.infoLabel}>{item.label}</span>
-              {item.isLink && item.value && item.value !== 'Non renseigné' ? (
-                <a
-                  className={styles.infoValue}
-                  href={item.value}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {item.value}
-                </a>
-              ) : (
-                <span className={styles.infoValue}>{item.value}</span>
-              )}
-            </div>
-          ))}
-        </div>
-        {missingFields.length > 0 && (
-          <div className={styles.tips}>
-            <strong>Quelques idees pour enrichir votre profil</strong>
-            <ul className={styles.tipList}>
-              {missingFields.map((tip) => (
-                <li key={tip.key}>{tip.message}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </>
-    )
-  }
-
-  const renderRecipes = () => {
-    if (userRecipes.length === 0) {
-      return (
-        <div className={styles.empty}>
-          <p>Publiez votre premiere recette pour nourrir la communaute.</p>
-          <button
-            type="button"
-            className={`${styles.button} ${styles.buttonPrimary}`}
-            onClick={() => router.push('/share-photo')}
-          >
-            Ajouter une recette
-          </button>
-        </div>
-      )
-    }
-
-    return (
-      <>
-        <div className={styles.recipesGrid}>
-          {userRecipes.map((recipe) => (
-            <article
-              key={recipe.id}
-              className={styles.recipeCard}
-              onClick={() => router.push(`/recipe/${recipe.id}`)}
-            >
-              <h3 className={styles.recipeTitle}>{recipe.title}</h3>
-              <p className={styles.recipeMeta}>{recipe.category || 'Recette COCO'}</p>
-              <p className={styles.recipeMeta}>
-                {`Likes : ${recipe.likes_count ?? 0}`}
-              </p>
-            </article>
-          ))}
-        </div>
-        <div className={styles.panelActions}>
-          <button type="button" className={styles.button} onClick={handleViewAllRecipes}>
-            Voir toutes mes recettes
-          </button>
-        </div>
-      </>
-    )
-  }
-
-  const renderTrophies = () => (
-    <div>
-      <h2 className={styles.sectionTitle}>Mes trophées</h2>
-      <TrophySection userId={user.id} />
-    </div>
-  )
 
   return (
-    <Layout title="Mon profil - COCO">
-      <div className={styles.page}>
-        <div className={styles.content}>
-          {error && (
-            <div className={`${styles.message} ${styles.messageError}`}>
-              <span>{error}</span>
-              <button
-                type="button"
-                className={`${styles.button} ${styles.buttonTertiary}`}
-                onClick={loadUserProfile}
-              >
-                Rafraichir
-              </button>
-            </div>
-          )}
-
-          {saveSuccess && (
-            <div className={`${styles.message} ${styles.messageSuccess}`}>
-              Profil mis a jour avec succes.
-            </div>
-          )}
-
-          {newTrophies.length > 0 && (
-            <div className={styles.highlight}>
-              <strong>Nouveaux trophées débloqués</strong>
-              <ul className={styles.highlightList}>
-                {newTrophies.map((trophy) => (
-                  <li key={trophy.id}>{trophy.name}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <section className={styles.header}>
-            <div className={styles.identity}>
-              <div className={styles.avatar}>{profileInitial}</div>
-              <div className={styles.userInfo}>
-                <h1 className={styles.userName}>{displayName}</h1>
-                <div className={styles.userMeta}>
-                  {user?.email && <span>{user.email}</span>}
-                  {userStats.memberSince && (
-                    <span>Inscrit depuis {userStats.memberSince}</span>
-                  )}
-                  <span
-                    className={`${styles.badge} ${
-                      profile?.is_private ? styles.badgePrivate : ''
-                    }`}
-                  >
-                    {profile?.is_private ? 'Profil privé' : 'Profil public'}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div className={styles.actions}>
-              {isEditing ? (
-                <button
-                  type="button"
-                  className={styles.button}
-                  onClick={handleCancelEdit}
-                  disabled={saving}
-                >
-                  Fermer
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className={`${styles.button} ${styles.buttonPrimary}`}
-                  onClick={handleEditClick}
-                >
-                  Modifier le profil
-                </button>
-              )}
-              <button
-                type="button"
-                className={styles.button}
-                onClick={handleViewAllRecipes}
-              >
-                Mes recettes
-              </button>
-              <button
-                type="button"
-                className={styles.button}
-                onClick={() => router.push('/amis')}
-              >
-                Mes amis
-              </button>
-            </div>
-          </section>
-
-          <section className={styles.stats}>
-            {statsItems.map((item) => (
-              <div className={styles.statCard} key={item.label}>
-                <span className={styles.statValue}>{item.value}</span>
-                <span className={styles.statLabel}>{item.label}</span>
-              </div>
-            ))}
-          </section>
-
-          <nav className={styles.tabs}>
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                className={`${styles.tabButton} ${
-                  activeTab === tab.id ? styles.tabButtonActive : ''
-                }`}
-                onClick={() => handleTabChange(tab.id)}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </nav>
-
-          <section className={styles.panel}>
-            {activeTab === 'overview' && renderOverview()}
-            {activeTab === 'recipes' && renderRecipes()}
-            {activeTab === 'trophies' && renderTrophies()}
-          </section>
+    <Sheet open={open} onClose={onClose} title="Modifier le profil">
+      <form onSubmit={save} noValidate>
+        {field('display_name', 'Nom affiché', { autoComplete: 'nickname', maxLength: 30 })}
+        {field('bio', 'Bio', { rows: 3, maxLength: 500, placeholder: 'Ce que tu aimes cuisiner' })}
+        {field('location', 'Ville', { autoComplete: 'address-level2' })}
+        {field('website', 'Site web', { type: 'url', placeholder: 'https://' })}
+        {field('phone', 'Téléphone', { type: 'tel', autoComplete: 'tel' })}
+        {field('date_of_birth', 'Date de naissance', { type: 'date', value: String(form.date_of_birth).split('T')[0] })}
+        <label className="c-check" style={{ marginTop: 14 }}>
+          <input type="checkbox" checked={!!form.is_private} onChange={(e) => setForm(prev => ({ ...prev, is_private: e.target.checked }))} />
+          <span>Profil privé : je n’apparais pas dans les suggestions d’amis</span>
+        </label>
+        {failure && <ErrorNote style={{ marginTop: 14 }}>Le profil n’a pas été enregistré. Réessaie.</ErrorNote>}
+        <div style={{ display: 'grid', gap: 10, marginTop: 20 }}>
+          <button type="submit" className="c-btn c-btn--lg" disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+          <button type="button" className="c-btn c-btn--plain" onClick={onClose}>Annuler</button>
         </div>
-      </div>
-    </Layout>
+      </form>
+    </Sheet>
   )
 }
 
+export default function Profil() {
+  const router = useRouter()
+  const { user, loading, signOut } = useAuth()
+  const season = useSeason()
+  const { data: seasonData } = useSeasonData()
+  const [refresh, setRefresh] = useState(0)
+  const { stats, level } = useLevel(user?.id, seasonData)
+  const [profile, setProfile] = useState(null)
+  const [dishes, setDishes] = useState(null)
+  const [total, setTotal] = useState(null)
+  const [likes, setLikes] = useState(null)
+  const [failed, setFailed] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const userId = user?.id
+
+  const tab = TABS.includes(router.query.tab) ? router.query.tab : 'overview'
+  const setTab = (next) => router.replace(next === 'overview' ? '/profil' : `/profil?tab=${next}`, undefined, { shallow: true, scroll: false })
+
+  useEffect(() => {
+    if (!loading && !user) router.replace(`/login?redirect=${encodeURIComponent('/profil')}`)
+  }, [loading, user, router])
+
+  const load = useCallback(async () => {
+    if (!userId) return
+    setFailed(false)
+    try {
+      const [response, recipes, liked] = await Promise.all([
+        fetch(`/api/profile?user_id=${userId}`),
+        supabase.from('recipes').select('id, title, image, ingredients, description, created_at', { count: 'exact' })
+          .eq('user_id', userId).order('created_at', { ascending: false }).limit(9),
+        supabase.from('recipes').select('likes_count').eq('user_id', userId).gt('likes_count', 0)
+      ])
+      if (recipes.error) throw recipes.error
+      if (response.ok) setProfile(await response.json())
+      else if (response.status !== 404) logError('Profil', new Error(`HTTP ${response.status}`))
+      setDishes(recipes.data)
+      setTotal(recipes.count)
+      setLikes((liked.data || []).reduce((sum, r) => sum + r.likes_count, 0))
+    } catch (error) {
+      logError('Chargement du profil', error)
+      setFailed(true)
+    }
+  }, [userId])
+
+  useEffect(() => { load() }, [load, refresh])
+  const onTrophy = useCallback(() => setRefresh(n => n + 1), [])
+
+  const leave = async () => {
+    setMenu(false)
+    const { error } = await signOut()
+    if (error) toast('La déconnexion n’a pas fonctionné. Réessaie.')
+    else router.push('/presentation')
+  }
+
+  if (!user) return <div className="c-page"><Head><title>Profil · COCO</title></Head><Loading /></div>
+
+  const name = profile?.display_name || user.user_metadata?.display_name || user.email?.split('@')[0] || 'Toi'
+  const mine = seasonData?.ranking.find(r => r.user_id === userId)?.count || 0
+  const won = mine >= RULES.goalPersonal
+  const trophies = stats?.trophies?.unlocked?.length
+  const info = [
+    ['Email', user.email], ['Bio', profile?.bio], ['Ville', profile?.location], ['Site web', profile?.website],
+    ['Téléphone', profile?.phone], ['Date de naissance', longDate(profile?.date_of_birth)],
+    ['Visibilité', profile && (profile.is_private ? 'Profil privé' : 'Profil public')], ['Membre depuis', longDate(user.created_at)]
+  ]
+  const missing = profile ? info.filter(([, value]) => !value).map(([label]) => label.toLowerCase()) : []
+  const firstDish = <Empty style={{ marginTop: 12 }} title="Ton premier plat t’attend" action={<Link className="c-btn" href="/share-photo"><Icon name="camera" size={18} />Publier un plat</Link>}>Une photo et un nom suffisent.</Empty>
+
+  return (
+    <div className="c-page">
+      <Head><title>{`${name} · COCO`}</title></Head>
+      <Band layout="page" style={{ minHeight: 150, boxSizing: 'border-box' }}>
+        <div className="c-band__bar">
+          <span />
+          <button type="button" className="c-iconbtn c-iconbtn--band" aria-label="Réglages" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="settings" /></button>
+        </div>
+      </Band>
+
+      <section className="c-who">
+        <Avatar name={name} src={profile?.avatar_url} userId={userId} me size={96} />
+        <h1>{name}</h1>
+        <p className="c-muted" style={{ marginTop: 2, minHeight: 21, fontSize: 15 }}>{level && `Niveau ${level.number} · ${level.name}`}</p>
+        {profile?.bio && <p className="c-text" style={{ maxWidth: '44ch', margin: '8px auto 0', overflowWrap: 'anywhere' }}>{profile.bio}</p>}
+        <button type="button" className="c-btn c-btn--plain c-btn--sm" style={{ marginTop: 12 }} disabled={!profile} onClick={() => setEditing(true)}><Icon name="edit" size={18} />Modifier le profil</button>
+      </section>
+
+      <div className="c-card c-stats">
+        <Link href="/mes-recettes"><b>{total ?? '–'}</b><span>{total > 1 ? 'plats' : 'plat'}</span></Link>
+        <Link href="/amis"><b>{stats?.friendsCount ?? '–'}</b><span>{stats?.friendsCount > 1 ? 'amis' : 'ami'}</span></Link>
+        <div><b>{likes ?? '–'}</b><span>j’aime reçus</span></div>
+      </div>
+
+      {failed && <ErrorNote style={{ margin: '14px 16px 0' }} onRetry={load}>Ton profil n’a pas pu se charger en entier.</ErrorNote>}
+
+      <Segmented
+        label="Sections du profil" style={{ margin: '18px 16px 0' }} value={tab} onChange={setTab}
+        options={[{ value: 'overview', label: 'Profil' }, { value: 'recipes', label: 'Plats' }, { value: 'trophies', label: 'Trophées' }]}
+      />
+
+      {tab === 'overview' && (
+        <>
+          <LevelCard level={level} />
+          <section className="c-section">
+            <SectionTitle action={<button type="button" className="c-link" onClick={() => setTab('trophies')}>Tout voir</button>}>Badges et trophées</SectionTitle>
+            <div className="c-card c-pad" style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 12 }}>
+              <div style={{ flexShrink: 0 }}><SeasonMedal produce={season.produce} dim={!won} /></div>
+              <p style={{ flex: 1 }}>
+                <b style={{ fontSize: 16 }}>Badge {season.name}</b>
+                <span className="c-muted" style={{ display: 'block', marginTop: 2, fontSize: 14 }}>
+                  {won ? 'Décroché cette saison.' : `${mine} / ${RULES.goalPersonal} plats publiés cette saison.`}
+                  {trophies !== undefined && ` ${trophies === 0 ? 'Pas encore de trophée.' : trophies === 1 ? '1 trophée gagné.' : `${trophies} trophées gagnés.`}`}
+                </span>
+              </p>
+            </div>
+          </section>
+          <section className="c-section">
+            <SectionTitle produce={season.week.produce[0]} action={total > 0 && <Link className="c-link" href="/mes-recettes">Tout voir</Link>}>Mes plats</SectionTitle>
+            {!dishes && !failed && <Loading />}
+            {dishes?.length === 0 && firstDish}
+            {dishes?.length > 0 && <div className="c-grid" style={{ marginTop: 12 }}>{dishes.slice(0, 3).map(d => <GridPhoto key={d.id} recipe={d} />)}</div>}
+          </section>
+          <section className="c-section">
+            <h2 className="c-h2">Mes informations</h2>
+            <dl className="c-card c-info" style={{ marginTop: 12, padding: '4px 16px' }}>
+              {info.filter(([, value]) => value).map(([label, value]) => (
+                <div key={label}><dt>{label}</dt><dd>{label === 'Site web' && /^https?:\/\//i.test(value) ? <a className="c-link" href={value} target="_blank" rel="noreferrer">{value}</a> : value}</dd></div>
+              ))}
+            </dl>
+            {missing.length > 0 && <p className="c-note" style={{ marginTop: 12 }}>À compléter : {missing.join(', ')}. Un profil complet rapporte de l’XP.</p>}
+          </section>
+        </>
+      )}
+
+      {tab === 'recipes' && (
+        <section style={{ margin: '4px 16px 0' }}>
+          {!dishes && !failed && <Loading />}
+          {dishes?.length === 0 && firstDish}
+          {dishes?.length > 0 && (
+            <>
+              <div className="c-grid" style={{ marginTop: 14 }}>{dishes.map(d => <GridPhoto key={d.id} recipe={d} />)}</div>
+              <Link className="c-btn c-btn--plain c-btn--block" style={{ marginTop: 18 }} href="/mes-recettes">Gérer mes plats</Link>
+            </>
+          )}
+        </section>
+      )}
+
+      {tab === 'trophies' && <section style={{ margin: '14px 16px 0' }}><Trophies userId={userId} onChange={onTrophy} /></section>}
+
+      <Sheet open={menu} onClose={() => setMenu(false)} title="Réglages">
+        <div className="c-menu">
+          <button type="button" disabled={!profile} onClick={() => { setMenu(false); setEditing(true) }}><Icon name="edit" />Modifier le profil</button>
+          <Link href="/mes-recettes"><Icon name="book" />Mes recettes</Link>
+          <Link href="/amis"><Icon name="users" />Mes amis</Link>
+          <button type="button" onClick={() => { setMenu(false); openAssistant() }}><Icon name="bulb" />Assistant cuisine</button>
+          <Link href="/about"><Icon name="leaf" />À propos de COCO</Link>
+          <button type="button" className="c-menu__danger" onClick={leave}><Icon name="logout" />Se déconnecter</button>
+        </div>
+      </Sheet>
+      <EditSheet
+        open={editing} onClose={() => setEditing(false)} profile={profile} userId={userId}
+        onSaved={(next, trophiesWon) => {
+          setProfile(next)
+          setEditing(false)
+          toast(trophiesWon.length ? `Profil enregistré. Trophée gagné : ${trophiesWon[0].name || 'nouveau trophée'}` : 'Profil enregistré')
+        }}
+      />
+    </div>
+  )
+}

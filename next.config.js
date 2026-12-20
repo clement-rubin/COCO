@@ -30,6 +30,24 @@ const nextConfig = {
     ],
   },
   swcMinify: true,
+  // Pages remplacées par la refonte. Temporaire (307) : les fichiers restent le
+  // temps de valider, et les anciens liens continuent de fonctionner.
+  async redirects() {
+    const moved = {
+      '/home': '/',
+      '/social': '/',
+      '/recettes': '/mes-recettes',
+      '/recherche': '/explorer',
+      '/collections': '/explorer',
+      '/collection/:id*': '/explorer',
+      '/competitions': '/progression',
+      '/submit-recipe': '/share-photo',
+      '/auth': '/login',
+      '/signin': '/login',
+      '/register': '/signup',
+    }
+    return Object.entries(moved).map(([source, destination]) => ({ source, destination, permanent: false }))
+  },
   poweredByHeader: false,
   // Options d'optimisation pour réduire la taille du bundle
   compiler: {

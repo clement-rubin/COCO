@@ -1,574 +1,215 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Head from 'next/head'
-import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/router'
 import { useAuth } from '../components/AuthContext'
-import { logUserInteraction } from '../utils/logger'
+import {
+  Band, Empty, ErrorNote, GridPhoto, Icon, Loading, Produce, SectionTitle, Segmented, openAssistant, plural, useSeason
+} from '../components/ui'
+import { PRODUCE, produceFilter } from '../lib/produce'
 import { supabase } from '../lib/supabase'
-import { processImageData } from '../utils/imageUtils'
-import SwipeNavigation from '../components/SwipeNavigation'
-import styles from '../styles/Explorer.module.css'
+import { logError, logUserInteraction } from '../utils/logger'
 
-const PAGE_SIZE = 12
-const LIST_FIELDS =
-  'id,title,description,category,author,difficulty,prepTime,cookTime,likes_count,created_at,image'
-const NEW_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
-
-const SORTS = {
-  newest: { label: '🆕 Plus récentes', column: 'created_at' },
-  popular: { label: '🔥 Les plus aimées', column: 'likes_count' }
-}
-
-const mainRoutes = [
-  { path: '/', label: 'Accueil' },
-  { path: '/explorer', label: 'Explorer' },
-  { path: '/share-photo', label: 'Partager' },
-  { path: '/progression', label: 'Progression' }
-]
-
+const PAGE_SIZE = 18
+const FIELDS = 'id,title,description,category,author,user_id,difficulty,likes_count,created_at,image,ingredients'
+const SORTS = { newest: 'created_at', popular: 'likes_count' }
 const formatCount = (n) => new Intl.NumberFormat('fr-FR').format(n || 0)
-
-// Les images sont stockées sous plusieurs formats (URL, data URL, base64 brut).
-// On ne garde que ce qui donne une vraie image, sinon la carte affiche un pictogramme.
-const toImageSrc = (image) => {
-  if (!image) return null
-  const src = processImageData(image, '')
-  return src && (src.startsWith('data:') || src.startsWith('http') || src.startsWith('/')) ? src : null
-}
-
-const totalTime = (recipe) => {
-  const minutes = (parseInt(recipe.prepTime, 10) || 0) + (parseInt(recipe.cookTime, 10) || 0)
-  return minutes > 0 ? `${minutes} min` : null
-}
+const categoryLabel = (value) => (value === 'Photo partagée' ? 'Photos' : value)
 
 // Nettoie la saisie avant de l'utiliser dans un filtre PostgREST `or(...)`
-const sanitizeSearch = (value) => value.replace(/[%,()*\\]/g, ' ').trim()
+const sanitizeSearch = (value) => value.replace(/[%,()*\\"]/g, ' ').trim()
 
 export default function Explorer() {
   const router = useRouter()
   const { user } = useAuth()
+  const season = useSeason()
+  const inputRef = useRef(null)
 
-  const [searchInput, setSearchInput] = useState('')
-  const [searchTerm, setSearchTerm] = useState('')
-  const [activeFilter, setActiveFilter] = useState('Tous')
-  const [difficultyFilter, setDifficultyFilter] = useState('Tous')
-  const [sortBy, setSortBy] = useState('newest')
-  const [showFilters, setShowFilters] = useState(false)
-  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
-  const [viewMode, setViewMode] = useState('grid')
+  const produce = PRODUCE[router.query.produit] ? router.query.produit : null
+  const [input, setInput] = useState('')
+  const [term, setTerm] = useState('')
+  const [category, setCategory] = useState(null)
+  const [seasonal, setSeasonal] = useState(false)
+  const [difficulty, setDifficulty] = useState(null)
+  const [sort, setSort] = useState('newest')
 
   const [facets, setFacets] = useState({ categories: [], difficulties: [] })
-  const [overview, setOverview] = useState(null)
-  const [trendingRecipes, setTrendingRecipes] = useState([])
-
-  const [recipes, setRecipes] = useState([])
-  const [totalCount, setTotalCount] = useState(0)
-  const [page, setPage] = useState(0)
-  const [initialLoading, setInitialLoading] = useState(true)
+  const [counts, setCounts] = useState(null)
+  const [loved, setLoved] = useState([])
+  const [result, setResult] = useState({ recipes: null, total: 0, page: 0 })
   const [fetching, setFetching] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(false)
   const requestId = useRef(0)
 
   // Recherche différée : pas de requête à chaque frappe
   useEffect(() => {
-    const t = setTimeout(() => setSearchTerm(sanitizeSearch(searchInput)), 300)
-    return () => clearTimeout(t)
-  }, [searchInput])
+    const timer = setTimeout(() => setTerm(sanitizeSearch(input)), 300)
+    return () => clearTimeout(timer)
+  }, [input])
 
-  // Données de cadrage : catégories et difficultés réellement présentes, compteurs, tendances
   useEffect(() => {
-    let cancelled = false
-    const load = async () => {
-      const [facetRows, recipesCount, cooksCount, likesCount, trending] = await Promise.all([
-        supabase.from('recipes').select('category,difficulty').limit(5000),
-        supabase.from('recipes').select('id', { count: 'exact', head: true }),
-        supabase.from('profiles').select('id', { count: 'exact', head: true }),
-        supabase.from('recipe_likes').select('id', { count: 'exact', head: true }),
-        supabase
-          .from('recipes')
-          .select(LIST_FIELDS)
-          .gt('likes_count', 0)
-          .order('likes_count', { ascending: false })
-          .limit(3)
-      ])
-      if (cancelled) return
+    if (router.isReady && 'recherche' in router.query) inputRef.current?.focus()
+  }, [router.isReady, router.query])
 
-      if (!facetRows.error) {
-        const tally = (key) => {
-          const counts = {}
-          for (const row of facetRows.data || []) {
-            const value = row[key]?.trim()
-            if (value) counts[value] = (counts[value] || 0) + 1
-          }
-          return Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([value]) => value)
+  useEffect(() => {
+    let alive = true
+    Promise.all([
+      supabase.from('recipes').select('category,difficulty').order('created_at', { ascending: false }).limit(1000),
+      supabase.from('recipes').select('id', { count: 'exact', head: true }),
+      supabase.from('profiles').select('id', { count: 'exact', head: true }),
+      supabase.from('recipes').select(FIELDS).gt('likes_count', 0)
+        .order('likes_count', { ascending: false }).order('created_at', { ascending: false }).limit(3)
+    ]).then(([rows, recipes, cooks, top]) => {
+      if (!alive) return
+      const tally = (key) => {
+        const seen = {}
+        for (const row of rows.data || []) {
+          const value = row[key]?.trim()
+          if (value) seen[value] = (seen[value] || 0) + 1
         }
-        setFacets({ categories: tally('category'), difficulties: tally('difficulty') })
+        return Object.entries(seen).sort((a, b) => b[1] - a[1]).map(([value]) => value)
       }
-      if (!recipesCount.error && !cooksCount.error && !likesCount.error) {
-        setOverview({ recipes: recipesCount.count, cooks: cooksCount.count, likes: likesCount.count })
-      }
-      if (!trending.error) setTrendingRecipes(trending.data || [])
-    }
-    load().catch(() => {})
-    return () => { cancelled = true }
+      setFacets({ categories: tally('category'), difficulties: tally('difficulty') })
+      if (!recipes.error && !cooks.error) setCounts({ recipes: recipes.count, cooks: cooks.count })
+      setLoved(top.data || [])
+    }).catch(() => {})
+    return () => { alive = false }
   }, [])
 
-  const fetchPage = useCallback(async (pageIndex) => {
+  const filterKey = season.produce.join()
+  const fetchPage = useCallback(async (page) => {
     const id = ++requestId.current
     setFetching(true)
-    setError('')
+    setError(false)
+    let query = supabase.from('recipes').select(FIELDS, { count: 'exact' })
+      .order(SORTS[sort], { ascending: false })
+      .order('id')
+      .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1)
+    if (category) query = query.eq('category', category)
+    if (difficulty) query = query.eq('difficulty', difficulty)
+    if (term) query = query.or(`title.ilike.%${term}%,author.ilike.%${term}%`)
+    if (produce) query = query.or(produceFilter([produce]))
+    else if (seasonal) query = query.or(produceFilter(filterKey.split(',')))
 
-    let query = supabase
-      .from('recipes')
-      .select(LIST_FIELDS, { count: 'exact' })
-      .order(SORTS[sortBy].column, { ascending: false })
-      .order('created_at', { ascending: false })
-      .range(pageIndex * PAGE_SIZE, pageIndex * PAGE_SIZE + PAGE_SIZE - 1)
-
-    if (activeFilter !== 'Tous') query = query.eq('category', activeFilter)
-    if (difficultyFilter !== 'Tous') query = query.eq('difficulty', difficultyFilter)
-    if (searchTerm) query = query.or(`title.ilike.%${searchTerm}%,author.ilike.%${searchTerm}%`)
-
-    const { data, count, error: queryError } = await query
+    const { data, count, error: failure } = await query
     if (id !== requestId.current) return // une requête plus récente a pris le relais
-
-    if (queryError) {
-      setError('Impossible de charger les recettes pour le moment.')
+    if (failure) {
+      logError('Explorer', failure)
+      setError(true)
     } else {
-      setRecipes((prev) => (pageIndex === 0 ? data || [] : [...prev, ...(data || [])]))
-      setTotalCount(count || 0)
-      setPage(pageIndex)
+      setResult(prev => ({ recipes: page === 0 ? data : [...(prev.recipes || []), ...data], total: count || 0, page }))
     }
     setFetching(false)
-    setInitialLoading(false)
-  }, [activeFilter, difficultyFilter, searchTerm, sortBy])
+  }, [category, difficulty, term, sort, produce, seasonal, filterKey])
 
-  // Nouvelle recherche ou nouveau filtre : on repart de la première page
-  useEffect(() => {
-    fetchPage(0)
-  }, [fetchPage])
+  useEffect(() => { if (router.isReady) fetchPage(0) }, [fetchPage, router.isReady])
 
   useEffect(() => {
-    if (!searchTerm) return
-    logUserInteraction('SEARCH_RECIPES', 'explorer-search', { searchTerm, userId: user?.id })
-  }, [searchTerm, user?.id])
+    if (term) logUserInteraction('SEARCH_RECIPES', 'explorer-search', { searchTerm: term, userId: user?.id })
+  }, [term, user?.id])
 
-  const handleRecipeClick = useCallback((recipe) => {
-    logUserInteraction('OPEN_RECIPE_FROM_EXPLORER', 'explorer-grid', {
-      recipeId: recipe.id,
-      recipeName: recipe.title,
-      userId: user?.id
-    })
-    router.push(`/recipe/${recipe.id}`)
-  }, [router, user?.id])
-
-  const resetFilters = () => {
-    setSearchInput('')
-    setSearchTerm('')
-    setActiveFilter('Tous')
-    setDifficultyFilter('Tous')
-    setSortBy('newest')
-    setShowAdvancedFilters(false)
+  const clearProduce = () => router.replace('/explorer', undefined, { shallow: true, scroll: false })
+  const reset = () => {
+    setInput(''); setTerm(''); setCategory(null); setSeasonal(false); setDifficulty(null)
+    if (produce) clearProduce()
+  }
+  const pickCategory = (value) => {
+    setCategory(value)
+    setSeasonal(false)
+    if (produce) clearProduce()
   }
 
-  const getDifficultyColor = (difficulty) => {
-    switch (difficulty) {
-      case 'Facile': return '#047857'
-      case 'Moyen': return '#B45309'
-      case 'Difficile':
-      case 'Expert': return '#B91C1C'
-      default: return '#4B5563'
-    }
-  }
-
-  const hasActiveFilters =
-    activeFilter !== 'Tous' || difficultyFilter !== 'Tous' || searchTerm !== ''
-  const filterChips = ['Tous', ...facets.categories]
-  const hasMore = recipes.length < totalCount
+  const filtered = !!(term || category || seasonal || difficulty || produce)
+  const { recipes, total } = result
+  const everything = !category && !seasonal && !produce
+  const heading = produce ? `Avec ${PRODUCE[produce].de}` : seasonal ? `Plats ${season.de}` : category ? categoryLabel(category) : term ? 'Résultats' : 'Tous les plats'
 
   return (
-    <div className={styles.container}>
+    <div className="c-page">
       <Head>
-        <title>Explorer - COCO</title>
-        <meta name="description" content="Explorez les recettes partagées par la communauté COCO" />
+        <title>Explorer · COCO</title>
+        <meta name="description" content="Tous les plats publiés sur COCO : cherche par nom, par personne ou par produit de saison." />
       </Head>
 
-      <SwipeNavigation routes={mainRoutes} currentPath="/explorer" />
+      <Band layout="low">
+        <div className="c-band__copy" style={{ marginTop: 4 }}>
+          <h1 className="c-band__title">Explorer</h1>
+          <p className="c-band__sub" style={{ marginTop: 4, minHeight: 20 }}>{counts && `${formatCount(counts.recipes)} plats, ${plural(counts.cooks, 'cuistot')}`}</p>
+        </div>
+        <label className="c-search" style={{ marginTop: 16 }}>
+          <Icon name="search" />
+          <span className="sr-only">Rechercher un plat ou une personne</span>
+          <input ref={inputRef} className="c-input" type="search" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Un plat, une personne…" enterKeyHint="search" />
+        </label>
+      </Band>
 
-      <header className={styles.mobileHeader}>
-        <button
-          className={styles.mobileBackBtn}
-          onClick={() => router.back()}
-          aria-label="Retour"
-        >
-          <span aria-hidden="true">←</span>
+      <div className="c-chips" role="group" aria-label="Catégorie" style={{ marginTop: 12 }}>
+        {produce && (
+          <button type="button" className="c-chip c-chip--art" aria-pressed="true" onClick={clearProduce} aria-label={`Retirer le filtre ${PRODUCE[produce].name}`}>
+            <Produce id={produce} size={26} />{PRODUCE[produce].name}<Icon name="close" size={16} />
+          </button>
+        )}
+        <button type="button" className="c-chip" aria-pressed={everything} onClick={() => pickCategory(null)}>Toutes</button>
+        <button type="button" className="c-chip c-chip--art" aria-pressed={seasonal && !produce} onClick={() => { setCategory(null); setSeasonal(true); if (produce) clearProduce() }}>
+          <Produce id={season.week.produce[0]} size={26} />De saison
         </button>
-
-        <div className={styles.mobileTitle}>
-          <h1>🔍 Explorer</h1>
-          <p className={styles.subtitle}>Les recettes de la communauté</p>
+        {facets.categories.map(value => (
+          <button key={value} type="button" className="c-chip" aria-pressed={category === value} onClick={() => pickCategory(value)}>{categoryLabel(value)}</button>
+        ))}
+      </div>
+      {facets.difficulties.length > 1 && (
+        <div className="c-chips" role="group" aria-label="Difficulté">
+          {facets.difficulties.map(value => (
+            <button key={value} type="button" className="c-chip" aria-pressed={difficulty === value} onClick={() => setDifficulty(difficulty === value ? null : value)}>{value}</button>
+          ))}
         </div>
+      )}
 
-        <div className={styles.headerActions}>
-          <button
-            className={`${styles.filterToggle} ${showFilters ? styles.active : ''}`}
-            onClick={() => setShowFilters(!showFilters)}
-            aria-label="Afficher les filtres"
-            aria-pressed={showFilters}
-          >
-            <span aria-hidden="true">🎛️</span>
+      {!filtered && (
+        <>
+          <button type="button" className="c-card c-assist" onClick={openAssistant}>
+            <span><Produce id={season.week.produce[3]} size={40} /></span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <b>Que cuisiner ce soir ?</b>
+              <span className="c-muted c-small">Dis à l’assistant ce que tu as dans le frigo</span>
+            </span>
+            <Icon name="next" />
           </button>
-          <button
-            className={`${styles.viewToggle} ${viewMode === 'list' ? styles.active : ''}`}
-            onClick={() => setViewMode(viewMode === 'grid' ? 'list' : 'grid')}
-            aria-label={viewMode === 'grid' ? 'Afficher en liste' : 'Afficher en grille'}
-          >
-            <span aria-hidden="true">{viewMode === 'grid' ? '☰' : '⊞'}</span>
-          </button>
+
+          {loved.length > 0 && (
+            <section className="c-section">
+              <SectionTitle produce={season.week.produce[1]}>Les plus aimées du cercle</SectionTitle>
+              <div className="c-grid" style={{ marginTop: 12 }}>
+                {loved.map((recipe, i) => <GridPhoto key={recipe.id} recipe={recipe} by={`${recipe.author} · ${recipe.likes_count} j’aime`} priority={i === 0} />)}
+              </div>
+            </section>
+          )}
+        </>
+      )}
+
+      <section className="c-section" aria-busy={fetching}>
+        <div className="c-head" style={{ flexWrap: 'wrap' }}>
+          <h2 className="c-h2">{heading}</h2>
+          {recipes && <span className="c-muted c-small" role="status">{plural(total, 'plat').replace(/^\d+/, formatCount)}</span>}
         </div>
-      </header>
+        <Segmented
+          label="Trier les plats" style={{ marginTop: 12 }} value={sort} onChange={setSort}
+          options={[{ value: 'newest', label: 'Plus récentes' }, { value: 'popular', label: 'Plus aimées' }]}
+        />
 
-      <main className={styles.mobileContent}>
-        {overview && (
-          <section className={styles.heroSection}>
-            <div className={styles.statsBar}>
-              <div className={styles.stat}>
-                <span className={styles.statIcon} aria-hidden="true">🍽️</span>
-                <span className={styles.statNumber}>{formatCount(overview.recipes)}</span>
-                <span className={styles.statLabel}>Recettes</span>
-              </div>
-              <div className={styles.stat}>
-                <span className={styles.statIcon} aria-hidden="true">👨‍🍳</span>
-                <span className={styles.statNumber}>{formatCount(overview.cooks)}</span>
-                <span className={styles.statLabel}>Cuisiniers</span>
-              </div>
-              <div className={styles.stat}>
-                <span className={styles.statIcon} aria-hidden="true">❤️</span>
-                <span className={styles.statNumber}>{formatCount(overview.likes)}</span>
-                <span className={styles.statLabel}>J’aime</span>
-              </div>
-            </div>
-          </section>
+        {error && <ErrorNote style={{ marginTop: 14 }} onRetry={() => fetchPage(recipes ? result.page + 1 : 0)}>Les plats n’ont pas pu se charger.</ErrorNote>}
+        {!recipes && !error && <Loading label="On ouvre le garde-manger" />}
+        {recipes?.length === 0 && (
+          <Empty style={{ marginTop: 14 }} title="Rien dans cette assiette" produce={produce ? [produce] : undefined} action={<button type="button" className="c-btn c-btn--tint" onClick={reset}>Tout afficher</button>}>
+            {produce ? `Personne n’a encore cuisiné ${PRODUCE[produce].de}. La place est libre.` : 'Essaie un autre mot ou retire un filtre.'}
+          </Empty>
         )}
-
-        <section className={styles.searchSection}>
-          <form
-            className={styles.searchContainer}
-            role="search"
-            onSubmit={(e) => {
-              e.preventDefault()
-              setSearchTerm(sanitizeSearch(searchInput))
-            }}
-          >
-            <div className={styles.searchInputWrapper}>
-              <span className={styles.searchIcon} aria-hidden="true">🔍</span>
-              <input
-                type="search"
-                placeholder="Recette ou cuisinier…"
-                aria-label="Rechercher une recette ou un cuisinier"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                className={styles.searchInput}
-              />
-              {searchInput && (
-                <button
-                  type="button"
-                  className={styles.clearSearch}
-                  onClick={() => setSearchInput('')}
-                  aria-label="Effacer la recherche"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-          </form>
-        </section>
-
-        <section className={`${styles.filtersSection} ${showFilters ? styles.expanded : ''}`}>
-          <div className={styles.filtersHeader}>
-            <h2>🎯 Filtres & Tri</h2>
-            {hasActiveFilters && (
-              <button className={styles.resetFiltersBtn} onClick={resetFilters}>
-                🔄 Réinitialiser
-              </button>
-            )}
-          </div>
-
-          <div className={styles.mainFilters}>
-            {filterChips.map((filter) => (
-              <button
-                key={filter}
-                onClick={() => setActiveFilter(filter)}
-                className={`${styles.filterBtn} ${activeFilter === filter ? styles.active : ''}`}
-                aria-pressed={activeFilter === filter}
-              >
-                {filter}
-              </button>
-            ))}
-            <button
-              className={styles.moreFiltersBtn}
-              onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-              aria-expanded={showAdvancedFilters}
-            >
-              {showAdvancedFilters ? '▼ Moins' : '▶ Plus'}
-            </button>
-          </div>
-
-          {showAdvancedFilters && (
-            <div className={styles.advancedFiltersGrid}>
-              {facets.difficulties.length > 1 && (
-                <div className={styles.filterGroup}>
-                  <span className={styles.filterLabel}>
-                    <span className={styles.labelIcon} aria-hidden="true">⚡</span>
-                    Difficulté
-                  </span>
-                  <div className={styles.filterOptions}>
-                    {['Tous', ...facets.difficulties].map((difficulty) => (
-                      <button
-                        key={difficulty}
-                        onClick={() => setDifficultyFilter(difficulty)}
-                        className={`${styles.filterOption} ${difficultyFilter === difficulty ? styles.active : ''}`}
-                        aria-pressed={difficultyFilter === difficulty}
-                      >
-                        {difficulty}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className={styles.filterGroup}>
-                <label className={styles.filterLabel} htmlFor="explorer-sort">
-                  <span className={styles.labelIcon} aria-hidden="true">📊</span>
-                  Trier par
-                </label>
-                <select
-                  id="explorer-sort"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className={styles.sortSelect}
-                >
-                  {Object.entries(SORTS).map(([value, { label }]) => (
-                    <option key={value} value={value}>{label}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          )}
-        </section>
-
-        {trendingRecipes.length > 0 && !hasActiveFilters && (
-          <section className={styles.trendingSection}>
-            <div className={styles.sectionHeader}>
-              <h2 className={styles.sectionTitle}>
-                <span className={styles.trendingIcon} aria-hidden="true">🔥</span>
-                Les plus aimées
-              </h2>
-            </div>
-
-            <div className={styles.trendingContainer}>
-              {trendingRecipes.map((recipe) => {
-                const src = toImageSrc(recipe.image)
-                return (
-                  <button
-                    type="button"
-                    key={`trending-${recipe.id}`}
-                    className={styles.trendingCard}
-                    onClick={() => handleRecipeClick(recipe)}
-                  >
-                    <div className={styles.trendingThumb}>
-                      {src
-                        ? <img src={src} alt="" loading="lazy" decoding="async" />
-                        : <span aria-hidden="true">🍽️</span>}
-                    </div>
-                    <div className={styles.trendingInfo}>
-                      <h3>{recipe.title}</h3>
-                      <span className={styles.trendingChef}>par {recipe.author?.trim() || 'Anonyme'}</span>
-                    </div>
-                    <div className={styles.trendingStats}>
-                      <span>❤️ {formatCount(recipe.likes_count)}</span>
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          </section>
+        {recipes?.length > 0 && (
+          <div className="c-grid" style={{ marginTop: 14 }}>{recipes.map(recipe => <GridPhoto key={recipe.id} recipe={recipe} by={recipe.author} />)}</div>
         )}
-
-        <section className={styles.resultsSection} aria-busy={fetching}>
-          <div className={styles.resultsHeader}>
-            <div className={styles.resultsInfo}>
-              <div className={styles.resultsCount} aria-live="polite">
-                {!initialLoading && (
-                  <>
-                    <span className={styles.countNumber}>{formatCount(totalCount)}</span>
-                    <span className={styles.countLabel}>
-                      recette{totalCount > 1 ? 's' : ''} trouvée{totalCount > 1 ? 's' : ''}
-                    </span>
-                  </>
-                )}
-              </div>
-
-              {hasActiveFilters && (
-                <div className={styles.activeFiltersDisplay}>
-                  {activeFilter !== 'Tous' && (
-                    <span className={styles.activeFilterChip}>
-                      📂 {activeFilter}
-                      <button onClick={() => setActiveFilter('Tous')} aria-label={`Retirer le filtre ${activeFilter}`}>✕</button>
-                    </span>
-                  )}
-                  {difficultyFilter !== 'Tous' && (
-                    <span className={styles.activeFilterChip}>
-                      ⚡ {difficultyFilter}
-                      <button onClick={() => setDifficultyFilter('Tous')} aria-label={`Retirer le filtre ${difficultyFilter}`}>✕</button>
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className={styles.viewModeToggle}>
-              <button
-                onClick={() => setViewMode('grid')}
-                className={`${styles.viewModeBtn} ${viewMode === 'grid' ? styles.active : ''}`}
-                aria-label="Afficher en grille"
-                aria-pressed={viewMode === 'grid'}
-              >
-                ⊞
-              </button>
-              <button
-                onClick={() => setViewMode('list')}
-                className={`${styles.viewModeBtn} ${viewMode === 'list' ? styles.active : ''}`}
-                aria-label="Afficher en liste"
-                aria-pressed={viewMode === 'list'}
-              >
-                ☰
-              </button>
-            </div>
-          </div>
-
-          {initialLoading ? (
-            <div className={styles.loadingContainer} role="status">
-              <div className={styles.loadingSpinner} aria-hidden="true" />
-              <p>Chargement des recettes…</p>
-            </div>
-          ) : error && recipes.length === 0 ? (
-            <div className={styles.emptyState}>
-              <div className={styles.emptyIcon} aria-hidden="true">⚠️</div>
-              <h3 className={styles.emptyTitle}>{error}</h3>
-              <p className={styles.emptyDescription}>Vérifiez votre connexion puis réessayez.</p>
-              <button className={styles.resetBtn} onClick={() => fetchPage(0)}>
-                Réessayer
-              </button>
-            </div>
-          ) : recipes.length === 0 ? (
-            <div className={styles.emptyState}>
-              <div className={styles.emptyIcon} aria-hidden="true">🔍</div>
-              <h3 className={styles.emptyTitle}>Aucune recette trouvée</h3>
-              <p className={styles.emptyDescription}>
-                Essayez un autre mot-clé ou retirez un filtre.
-              </p>
-              <button className={styles.resetBtn} onClick={resetFilters}>
-                🔄 Réinitialiser les filtres
-              </button>
-            </div>
-          ) : (
-            <>
-              <div
-                className={`${styles.recipesGrid} ${viewMode === 'list' ? styles.listView : ''}`}
-                style={{ opacity: fetching && page === 0 ? 0.55 : 1, transition: 'opacity 0.2s ease' }}
-              >
-                {recipes.map((recipe) => {
-                  const src = toImageSrc(recipe.image)
-                  const time = totalTime(recipe)
-                  const isNew = Date.now() - new Date(recipe.created_at).getTime() < NEW_WINDOW_MS
-                  return (
-                    <article
-                      key={recipe.id}
-                      className={`${styles.recipeCard} ${isNew ? styles.newRecipe : ''}`}
-                    >
-                      <div className={styles.recipeImageContainer}>
-                        {src
-                          ? <img className={styles.recipeImage} src={src} alt="" loading="lazy" decoding="async" />
-                          : <div className={styles.recipeEmoji} aria-hidden="true">🍽️</div>}
-                        {isNew && (
-                          <div className={styles.recipeBadges}>
-                            <span className={styles.newBadge}>Nouveau</span>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className={styles.recipeContent}>
-                        <div className={styles.recipeHeader}>
-                          <h3 className={styles.recipeName}>
-                            <a
-                              href={`/recipe/${recipe.id}`}
-                              onClick={(e) => { e.preventDefault(); handleRecipeClick(recipe) }}
-                            >
-                              {recipe.title}
-                            </a>
-                          </h3>
-                          {recipe.description?.trim() && (
-                            <p className={styles.recipeDescription}>{recipe.description}</p>
-                          )}
-                        </div>
-
-                        <div className={styles.recipeChef}>
-                          <span className={styles.chefAvatar} aria-hidden="true">👨‍🍳</span>
-                          <span className={styles.chefName}>{recipe.author?.trim() || 'Anonyme'}</span>
-                        </div>
-
-                        <div className={styles.recipeStats}>
-                          <div className={styles.statGroup}>
-                            {time && (
-                              <span className={styles.statItem}>
-                                <span className={styles.statIcon} aria-hidden="true">⏱️</span>
-                                <span>{time}</span>
-                              </span>
-                            )}
-                            <span className={styles.statItem}>
-                              <span className={styles.statIcon} aria-hidden="true">❤️</span>
-                              <span>
-                                {formatCount(recipe.likes_count)}
-                                <span className="sr-only"> j’aime</span>
-                              </span>
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className={styles.recipeFooter}>
-                          {recipe.difficulty && (
-                            <span
-                              className={styles.difficultyBadge}
-                              style={{ backgroundColor: getDifficultyColor(recipe.difficulty) }}
-                            >
-                              {recipe.difficulty}
-                            </span>
-                          )}
-                          {recipe.category && (
-                            <span className={styles.categoryBadge}>{recipe.category}</span>
-                          )}
-                        </div>
-                      </div>
-                    </article>
-                  )
-                })}
-              </div>
-
-              {hasMore && (
-                <div className={styles.loadMore}>
-                  <button
-                    className={styles.loadMoreBtn}
-                    onClick={() => fetchPage(page + 1)}
-                    disabled={fetching}
-                  >
-                    {fetching ? 'Chargement…' : `Voir plus de recettes (${formatCount(totalCount - recipes.length)} restantes)`}
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </section>
-      </main>
+        {recipes && recipes.length < total && !error && (
+          <button type="button" className="c-btn c-btn--plain c-btn--block" style={{ marginTop: 18 }} disabled={fetching} onClick={() => fetchPage(result.page + 1)}>{fetching ? 'Un instant…' : 'Voir plus'}</button>
+        )}
+      </section>
     </div>
   )
 }

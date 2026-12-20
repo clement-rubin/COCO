@@ -1,264 +1,27 @@
 import '../styles/globals.css'
-import { Inter, Plus_Jakarta_Sans } from 'next/font/google'
-import Footer from '../components/Footer'
+import '../styles/coco.css'
+import { Figtree } from 'next/font/google'
+import Head from 'next/head'
 import { useEffect, useState } from 'react'
 import ErrorBoundary from '../components/ErrorBoundary'
-import ErrorDisplay from '../components/ErrorDisplay'
-import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { AuthProvider, useAuth } from '../components/AuthContext'
-import { logFrontendError, logComponentEvent, logUserInteraction, logInfo, logDebug } from '../utils/logger'
+import { AuthProvider } from '../components/AuthContext'
+import { logFrontendError, logComponentEvent, logInfo, logDebug } from '../utils/logger'
 import HuggingFaceBot from '../components/HuggingFaceBot'
-import NotificationCenter from '../components/NotificationCenter'
+import TabBar from '../components/ui/TabBar'
+import { ErrorNote, ToastHost, markHydrated, markNavigated } from '../components/ui'
 
-// Polices auto-hébergées par next/font (avant : @import Google Fonts bloquant le rendu)
-const fontSans = Inter({ subsets: ['latin'], weight: ['300', '400', '500', '600', '700'], display: 'swap' })
-const fontDisplay = Plus_Jakarta_Sans({ subsets: ['latin'], weight: ['300', '400', '500', '600', '700', '800'], display: 'swap' })
+// Police auto-hébergée par next/font : une seule famille dans toute l'app
+const figtree = Figtree({ subsets: ['latin', 'latin-ext'], weight: ['400', '500', '600', '700', '800'], display: 'swap' })
 
-function AuthenticatedNav({ user, signOut }) {
-  const [showUserMenu, setShowUserMenu] = useState(false)
-  const router = useRouter()
-
-  const handleSignOut = async () => {
-    await signOut()
-    setShowUserMenu(false)
-    router.push('/')
-  }
-
-  return (
-    <div style={{ position: 'relative' }}>
-      <button
-        onClick={() => setShowUserMenu(!showUserMenu)}
-        className="nav-item"
-        style={{
-          background: 'none',
-          border: 'none',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          cursor: 'pointer',
-          transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
-          position: 'relative',
-          overflow: 'hidden'
-        }}
-        onMouseEnter={(e) => {
-          e.target.style.transform = 'scale(1.1) translateY(-2px)'
-        }}
-        onMouseLeave={(e) => {
-          e.target.style.transform = 'scale(1) translateY(0)'
-        }}
-      >
-        <span 
-          className="nav-icon"
-          style={{
-            background: user?.user_metadata?.display_name ? 
-              'linear-gradient(135deg, #FF6B35, #F7931E)' : 'transparent',
-            color: user?.user_metadata?.display_name ? 'white' : 'inherit',
-            width: user?.user_metadata?.display_name ? '28px' : 'auto',
-            height: user?.user_metadata?.display_name ? '28px' : 'auto',
-            borderRadius: user?.user_metadata?.display_name ? '50%' : '0',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: user?.user_metadata?.display_name ? '0.9rem' : '1.4rem',
-            fontWeight: user?.user_metadata?.display_name ? '700' : 'normal',
-            transition: 'all 0.3s ease',
-            position: 'relative'
-          }}
-        >
-          {user?.user_metadata?.display_name ? 
-            user.user_metadata.display_name.charAt(0).toUpperCase() : 
-            '👤'}
-          {user?.user_metadata?.display_name && (
-            <div style={{
-              position: 'absolute',
-              inset: '-2px',
-              borderRadius: '50%',
-              background: 'linear-gradient(135deg, #FF6B35, #F7931E)',
-              opacity: 0.3,
-              zIndex: -1,
-              animation: 'pulse 2s infinite'
-            }} />
-          )}
-        </span>
-        <span className="nav-label" style={{
-          transition: 'all 0.3s ease',
-          fontWeight: '500'
-        }}>
-          {user?.user_metadata?.display_name?.split(' ')[0] || 'Profil'}
-        </span>
-      </button>
-
-      {showUserMenu && (
-        <div style={{
-          position: 'absolute',
-          bottom: '100%',
-          right: '0',
-          background: 'rgba(20, 20, 30, 0.95)',
-          backdropFilter: 'blur(20px)',
-          border: '1px solid rgba(255, 107, 53, 0.2)',
-          borderRadius: '16px',
-          padding: '12px',
-          minWidth: '220px',
-          boxShadow: '0 20px 40px rgba(0, 0, 0, 0.3)',
-          zIndex: 1000,
-          animation: 'menuSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
-          transformOrigin: 'bottom right'
-        }}>
-          <div style={{
-            padding: '12px',
-            borderBottom: '1px solid rgba(255, 107, 53, 0.15)',
-            marginBottom: '8px',
-            borderRadius: '8px',
-            background: 'rgba(255, 107, 53, 0.05)'
-          }}>
-            <p style={{ 
-              margin: 0, 
-              fontWeight: '700',
-              color: 'white',
-              fontSize: '1rem'
-            }}>
-              {user?.user_metadata?.display_name || 'Utilisateur'}
-            </p>
-            <p style={{ 
-              margin: '4px 0 0 0', 
-              color: 'rgba(255, 255, 255, 0.7)',
-              fontSize: '0.85rem'
-            }}>
-              {user?.email}
-            </p>
-          </div>
-
-          <Link 
-            href="/mes-recettes" 
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              padding: '12px',
-              color: 'white',
-              textDecoration: 'none',
-              borderRadius: '10px',
-              fontSize: '0.95rem',
-              fontWeight: '500',
-              transition: 'all 0.3s ease',
-              marginBottom: '4px'
-            }}
-            onClick={() => setShowUserMenu(false)}
-            onMouseEnter={(e) => {
-              e.target.style.background = 'rgba(255, 107, 53, 0.1)'
-              e.target.style.transform = 'translateX(4px)'
-            }}
-            onMouseLeave={(e) => {
-              e.target.style.background = 'transparent'
-              e.target.style.transform = 'translateX(0)'
-            }}
-          >
-            <span style={{ fontSize: '1.2rem' }}>📝</span>
-            Mes recettes
-          </Link>
-
-          <Link 
-            href="/amis" 
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              padding: '12px',
-              color: 'white',
-              textDecoration: 'none',
-              borderRadius: '10px',
-              fontSize: '0.95rem',
-              fontWeight: '500',
-              transition: 'all 0.3s ease',
-              marginBottom: '4px'
-            }}
-            onClick={() => setShowUserMenu(false)}
-            onMouseEnter={(e) => {
-              e.target.style.background = 'rgba(255, 107, 53, 0.1)'
-              e.target.style.transform = 'translateX(4px)'
-            }}
-            onMouseLeave={(e) => {
-              e.target.style.background = 'transparent'
-              e.target.style.transform = 'translateX(0)'
-            }}
-          >
-            <span style={{ fontSize: '1.2rem' }}>👥</span>
-            Mes amis
-          </Link>
-
-          <Link 
-            href="/profil" 
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              padding: '12px',
-              color: 'white',
-              textDecoration: 'none',
-              borderRadius: '10px',
-              fontSize: '0.95rem',
-              fontWeight: '500',
-              transition: 'all 0.3s ease',
-              marginBottom: '8px'
-            }}
-            onClick={() => setShowUserMenu(false)}
-            onMouseEnter={(e) => {
-              e.target.style.background = 'rgba(255, 107, 53, 0.1)'
-              e.target.style.transform = 'translateX(4px)'
-            }}
-            onMouseLeave={(e) => {
-              e.target.style.background = 'transparent'
-              e.target.style.transform = 'translateX(0)'
-            }}
-          >
-            <span style={{ fontSize: '1.2rem' }}>👤</span>
-            Mon profil
-          </Link>
-
-          <button
-            onClick={handleSignOut}
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              padding: '12px',
-              background: 'rgba(255, 87, 34, 0.1)',
-              border: '1px solid rgba(255, 87, 34, 0.2)',
-              color: '#FF5722',
-              textAlign: 'left',
-              cursor: 'pointer',
-              borderRadius: '10px',
-              fontSize: '0.95rem',
-              fontWeight: '600',
-              transition: 'all 0.3s ease'
-            }}
-            onMouseEnter={(e) => {
-              e.target.style.background = 'rgba(255, 87, 34, 0.2)'
-              e.target.style.borderColor = 'rgba(255, 87, 34, 0.4)'
-              e.target.style.transform = 'scale(1.02)'
-            }}
-            onMouseLeave={(e) => {
-              e.target.style.background = 'rgba(255, 87, 34, 0.1)'
-              e.target.style.borderColor = 'rgba(255, 87, 34, 0.2)'
-              e.target.style.transform = 'scale(1)'
-            }}
-          >
-            <span style={{ fontSize: '1.2rem' }}>🚪</span>
-            Se déconnecter
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
+// Écrans sans barre d'onglets : connexion, présentation, formulaires plein écran
+const NO_TABS = ['/presentation', '/login', '/signin', '/signup', '/register', '/forgot-password', '/auth', '/share-photo', '/edit-recipe']
 
 function AppContent({ Component, pageProps }) {
   const [globalError, setGlobalError] = useState(null);
-  const [showShareMenu, setShowShareMenu] = useState(false);
   const router = useRouter();
-  const { user, signOut } = useAuth()
+
+  useEffect(() => { markHydrated() }, [])
   
   // Log le montage de l'application
   useEffect(() => {
@@ -272,6 +35,8 @@ function AppContent({ Component, pageProps }) {
   // Log les changements de route
   useEffect(() => {
     const handleRouteChange = (url) => {
+      markNavigated()
+      setGlobalError(null)
       logInfo('Navigation vers nouvelle page', { url, from: router.pathname });
     };
     
@@ -354,387 +119,28 @@ function AppContent({ Component, pageProps }) {
     };
   }, [router.pathname]);
 
-  const resetGlobalError = () => {
-    logUserInteraction('RESET_GLOBAL_ERROR', 'bouton-fermer-erreur-globale', {
-      errorId: globalError?.id,
-      errorMessage: globalError?.message
-    });
-    
-    setGlobalError(null);
-  };
-
-  const getNavItemClass = (path) => {
-    return router.pathname === path ? 'nav-item active' : 'nav-item';
-  };
-
-  const isHomePage = router.pathname === '/'
-
-  // Écrans où le bouton IA masquait l'action principale (formulaires d'auth, landing)
-  const BOT_HIDDEN_ROUTES = ['/presentation', '/login', '/signin', '/signup', '/register', '/forgot-password', '/auth']
-  const hideBot = BOT_HIDDEN_ROUTES.some(
+  const showTabs = !NO_TABS.some(
     (route) => router.pathname === route || router.pathname.startsWith(`${route}/`)
   )
 
-  const handleShare = async () => {
-    if (!user) {
-      router.push('/login?redirect=' + encodeURIComponent('/share-photo'))
-      return
-    }
-    
-    logUserInteraction('OPEN_SHARE_MENU', 'bouton-partage', {
-      currentPath: router.pathname,
-      isAuthenticated: !!user
-    });
-    
-    router.push('/share-photo')
-  };
-
-  const copyToClipboard = async () => {
-    try {
-      if (typeof window !== 'undefined' && navigator.clipboard) {
-        await navigator.clipboard.writeText(window.location.origin);
-        alert('Lien copié dans le presse-papiers !');
-        setShowShareMenu(false);
-      }
-    } catch (err) {
-      console.error('Erreur lors de la copie:', err);
-    }
-  };
-
-  const shareToWhatsApp = () => {
-    if (typeof window !== 'undefined') {
-      const text = encodeURIComponent('🍴 Découvrez COCO, l\'app pour partager et découvrir de délicieuses recettes ! ' + window.location.origin);
-      window.open(`https://wa.me/?text=${text}`, '_blank');
-      setShowShareMenu(false);
-    }
-  };
-
-  const shareToFacebook = () => {
-    if (typeof window !== 'undefined') {
-      const url = encodeURIComponent(window.location.origin);
-      window.open(`https://www.facebook.com/sharer/sharer.php?u=${url}`, '_blank');
-      setShowShareMenu(false);
-    }
-  };
-
   return (
-    <>
-      <div className="mobile-app">
-        {/* Notification Center supprimé */}
-        
-        {/* Mobile Status Bar supprimée */}
-        
-        <main className="app-content">
-          {globalError && (
-            <div style={{ maxWidth: '1200px', margin: '1rem auto', padding: '0 1rem' }}>
-              <ErrorDisplay error={globalError} resetError={resetGlobalError} />
-            </div>
-          )}
-          <Component {...pageProps} />
-        </main>
-        
-        {/* Accueil: centre de notifications à la place de l'icône chatbot */}
-        {isHomePage ? (
-          <div className="home-notification-dock">
-            <NotificationCenter />
-          </div>
-        ) : !hideBot && (
-          <HuggingFaceBot />
-        )}
-        
-        {/* Bottom Navigation */}
-        <nav className="bottom-nav" role="navigation" aria-label="Navigation principale">
-          <div className="bottom-nav__backdrop" aria-hidden="true" />
-          <div className="bottom-nav__items">
-            <Link href="/" className={getNavItemClass('/')}> 
-              <span className="nav-icon">🏠</span>
-              <span className="nav-label">Accueil</span>
-            </Link>
-            <Link href="/progression" className={getNavItemClass('/progression')}>
-              <span className="nav-icon">📈</span>
-              <span className="nav-label">Progression</span>
-            </Link>
-            <button
-              type="button"
-              onClick={handleShare}
-              className="nav-item add-button"
-              aria-label="Partager une création"
-            >
-              <span className="nav-icon" aria-hidden="true">📤</span>
-              <span className="nav-label">Partager</span>
-            </button>
-            <Link href="/amis" className={getNavItemClass('/amis')}>
-              <span className="nav-icon">👥</span>
-              <span className="nav-label">Amis</span>
-            </Link>
-
-            {user ? (
-              <AuthenticatedNav user={user} signOut={signOut} />
-            ) : (
-              <Link href="/login" className={getNavItemClass('/login')}>
-                <span className="nav-icon">👤</span>
-                <span className="nav-label">Connexion</span>
-              </Link>
-            )}
-          </div>
-        </nav>
-
-        {/* Share Menu Overlay */}
-        {showShareMenu && (
-          <div style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: 'rgba(0, 0, 0, 0.6)',
-            display: 'flex',
-            alignItems: 'flex-end',
-            justifyContent: 'center',
-            zIndex: 1000,
-            maxWidth: '430px',
-            margin: '0 auto'
-          }}>
-            <div style={{
-              background: 'var(--bg-card)',
-              borderRadius: 'var(--radius-xl) var(--radius-xl) 0 0',
-              width: '100%',
-              padding: 'var(--spacing-lg)',
-              animation: 'slideUp 0.3s ease'
-            }}>
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: 'var(--spacing-lg)'
-              }}>
-                <h3 style={{
-                  margin: 0,
-                  color: 'var(--primary-coral)',
-                  fontSize: '1.3rem',
-                  fontWeight: '600'
-                }}>
-                  Partager COCO
-                </h3>
-                <button
-                  onClick={() => setShowShareMenu(false)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    fontSize: '1.5rem',
-                    color: 'var(--text-secondary)',
-                    cursor: 'pointer',
-                    padding: 'var(--spacing-sm)',
-                    borderRadius: '50%'
-                  }}
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3, 1fr)',
-                gap: 'var(--spacing-md)',
-                marginBottom: 'var(--spacing-lg)'
-              }}>
-                <button
-                  onClick={shareToWhatsApp}
-                  className="card"
-                  style={{
-                    border: 'none',
-                    cursor: 'pointer',
-                    padding: 'var(--spacing-md)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: 'var(--spacing-sm)',
-                    background: 'var(--bg-card)',
-                    transition: 'all 0.3s ease'
-                  }}
-                >
-                  <span style={{ fontSize: '2rem' }}>💬</span>
-                  <span style={{ fontSize: '0.8rem', fontWeight: '500' }}>WhatsApp</span>
-                </button>
-
-                <button
-                  onClick={shareToFacebook}
-                  className="card"
-                  style={{
-                    border: 'none',
-                    cursor: 'pointer',
-                    padding: 'var(--spacing-md)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: 'var(--spacing-sm)',
-                    background: 'var(--bg-card)',
-                    transition: 'all 0.3s ease'
-                  }}
-                >
-                  <span style={{ fontSize: '2rem' }}>📘</span>
-                  <span style={{ fontSize: '0.8rem', fontWeight: '500' }}>Facebook</span>
-                </button>
-
-                <button
-                  onClick={copyToClipboard}
-                  className="card"
-                  style={{
-                    border: 'none',
-                    cursor: 'pointer',
-                    padding: 'var(--spacing-md)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: 'var(--spacing-sm)',
-                    background: 'var(--bg-card)',
-                    transition: 'all 0.3s ease'
-                  }}
-                >
-                  <span style={{ fontSize: '2rem' }}>🔗</span>
-                  <span style={{ fontSize: '0.8rem', fontWeight: '500' }}>Copier</span>
-                </button>
-              </div>
-
-              <div style={{
-                background: 'var(--bg-gradient)',
-                borderRadius: 'var(--radius-lg)',
-                padding: 'var(--spacing-md)',
-                textAlign: 'center'
-              }}>
-                <p style={{
-                  margin: 0,
-                  fontSize: '0.9rem',
-                  color: 'var(--text-secondary)'
-                }}>
-                  🍴 Partagez COCO avec vos amis et découvrez ensemble de délicieuses recettes !
-                </p>
-              </div>
-            </div>
+    <div className={`c-shell${showTabs ? ' c-shell--tabs' : ''}`}>
+      <Head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+      </Head>
+      <a className="c-skip" href="#contenu">Aller au contenu</a>
+      <main id="contenu">
+        {globalError && (
+          <div className="c-page" style={{ padding: '12px 16px' }}>
+            <ErrorNote onRetry={() => window.location.reload()}>Un problème est survenu sur cette page.</ErrorNote>
           </div>
         )}
-      </div>
-
-      <style jsx>{`
-        @keyframes slideUp {
-          from {
-            transform: translateY(100%);
-            opacity: 0;
-          }
-          to {
-            transform: translateY(0);
-            opacity: 1;
-          }
-        }
-        
-        @keyframes menuSlideUp {
-          from {
-            transform: translateY(10px) scale(0.95);
-            opacity: 0;
-          }
-          to {
-            transform: translateY(0) scale(1);
-            opacity: 1;
-          }
-        }
-        
-        @keyframes pulse {
-          0%, 100% { 
-            opacity: 0.3; 
-            transform: scale(1); 
-          }
-          50% { 
-            opacity: 0.6; 
-            transform: scale(1.05); 
-          }
-        }
-        
-        /* Amélioration de la navigation */
-        .nav-item {
-          transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
-          position: relative;
-        }
-        
-        .nav-item:hover {
-          transform: scale(1.1) translateY(-2px);
-        }
-        
-        .nav-item.active {
-          transform: scale(1.05);
-        }
-        
-        .nav-item.active .nav-icon::after {
-          content: '';
-          position: absolute;
-          bottom: -25px;
-          left: 50%;
-          transform: translateX(-50%);
-          width: 20px;
-          height: 3px;
-          background: linear-gradient(90deg, #FF6B35, #F7931E);
-          border-radius: 3px;
-          animation: activeIndicator 0.3s ease;
-        }
-        
-        @keyframes activeIndicator {
-          from { width: 0; opacity: 0; }
-          to { width: 20px; opacity: 1; }
-        }
-        
-        /* Partager : le disque orange porte l'icône seule, le libellé
-           reste dessous comme les autres onglets (avant, il débordait
-           du disque et devenait gris sur orange, illisible). */
-        .add-button {
-          background: none !important;
-          border: none !important;
-          box-shadow: none !important;
-        }
-
-        .add-button .nav-icon {
-          display: grid;
-          place-items: center;
-          width: 46px;
-          height: 46px;
-          margin-top: -18px;
-          border-radius: 50%;
-          background: linear-gradient(135deg, #FF6B35, #F7931E);
-          box-shadow: 0 6px 16px rgba(255, 107, 53, 0.35);
-          font-size: 1.35rem !important;
-          filter: none;
-          transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease;
-        }
-
-        .add-button:hover .nav-icon,
-        .add-button:focus-visible .nav-icon {
-          transform: translateY(-2px);
-          box-shadow: 0 10px 22px rgba(255, 107, 53, 0.45);
-        }
-
-        .add-button:hover {
-          transform: none !important;
-        }
-
-        .home-notification-dock {
-          position: fixed;
-          right: max(16px, calc((100vw - 430px) / 2 + 16px));
-          top: calc(env(safe-area-inset-top, 0px) + 12px);
-          z-index: 1200;
-          border-radius: 999px;
-          padding: 4px;
-          border: 1px solid rgba(255, 107, 53, 0.25);
-          background: rgba(255, 255, 255, 0.92);
-          backdrop-filter: blur(10px);
-          box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
-        }
-
-        @media (max-width: 480px) {
-          .home-notification-dock {
-            right: 12px;
-            top: calc(env(safe-area-inset-top, 0px) + 10px);
-          }
-        }
-      `}</style>
-    </>
+        <Component {...pageProps} />
+      </main>
+      {showTabs && <TabBar />}
+      <HuggingFaceBot />
+      <ToastHost />
+    </div>
   )
 }
 
@@ -743,8 +149,8 @@ function MyApp({ Component, pageProps }) {
     <ErrorBoundary>
       <style jsx global>{`
         :root {
-          --font-sans: ${fontSans.style.fontFamily};
-          --font-display: ${fontDisplay.style.fontFamily};
+          --font-sans: ${figtree.style.fontFamily};
+          --font-display: ${figtree.style.fontFamily};
         }
       `}</style>
       <AuthProvider>
