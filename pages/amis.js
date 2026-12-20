@@ -313,17 +313,20 @@ export default function Amis() {
 
   useEffect(() => { checkUser() }, [checkUser])
 
-  // Dernier plat et nombre de plats de chaque ami
-  const friendKey = friends.map(f => f.userId).sort().join()
+  // Dernier plat et nombre de plats de chaque personne affichée
+  const friendKey = [...new Set([
+    ...[...friends, ...friendRequests, ...sentRequests].map(p => p.userId),
+    ...[...suggestions, ...(searchResults || [])].map(p => p.user_id)
+  ])].filter(Boolean).sort().join()
   useEffect(() => {
     if (!friendKey) return undefined
     let alive = true
     Promise.all(friendKey.split(',').map(async id => {
-      const { data, count } = await supabase.from('recipes')
+      const { data, count, error } = await supabase.from('recipes')
         .select('id, title, image, ingredients, created_at', { count: 'exact' })
         .eq('user_id', id).order('created_at', { ascending: false }).limit(1)
-      return data?.[0] ? [id, { recipe: data[0], count }] : null
-    })).then(entries => { if (alive) setLastDishes(Object.fromEntries(entries.filter(Boolean))) }).catch(() => {})
+      return error ? null : [id, { recipe: data[0], count }]
+    })).then(entries => { if (alive) setLastDishes(prev => ({ ...prev, ...Object.fromEntries(entries.filter(Boolean)) })) }).catch(() => {})
     return () => { alive = false }
   }, [friendKey])
 
@@ -522,9 +525,9 @@ export default function Amis() {
           <Avatar name={person.name} src={person.avatar} userId={person.userId} size={44} />
           <span style={{ flex: 1, minWidth: 0 }}>
             <b>{person.name || 'Utilisateur'}</b>
-            <span className="c-muted c-small c-person__detail">{detail || (last ? `${plural(last.count, 'plat')} · dernier : ${last.recipe.title}` : person.bio || 'Pas encore de plat')}</span>
+            <span className="c-muted c-small c-person__detail">{detail || (last?.recipe ? `${plural(last.count, 'plat')} · dernier : ${last.recipe.title}` : person.bio || (last ? 'Pas encore de plat' : '\u00a0'))}</span>
           </span>
-          {!detail && last && <DishPhoto recipe={last.recipe} className="c-thumb" sizes="56px" alt="" artSize={34} />}
+          {!detail && last?.recipe && <DishPhoto recipe={last.recipe} className="c-thumb" sizes="56px" alt="" artSize={34} />}
         </Link>
         {action}
       </li>
@@ -557,7 +560,7 @@ export default function Amis() {
           <Icon name="search" />
           <span className="sr-only">Chercher quelqu’un par son nom</span>
           <input
-            className="c-input" type="search" value={searchTerm} enterKeyHint="search" placeholder="Chercher quelqu’un par son nom"
+            className="c-input" type="search" value={searchTerm} enterKeyHint="search" placeholder="Nom d’un proche"
             onChange={(e) => { setSearchTerm(e.target.value); setSearchResults(null) }}
           />
         </label>

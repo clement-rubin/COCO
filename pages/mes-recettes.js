@@ -73,7 +73,7 @@ export default function MesRecettes() {
       />
       <Segmented
         label="Type de plat" style={{ margin: '16px 16px 0' }} value={filter} onChange={setFilter}
-        options={[{ value: 'all', label: 'Tous' }, { value: 'quick', label: 'Photos' }, { value: 'complete', label: 'Recettes complètes' }]}
+        options={[{ value: 'all', label: 'Tous' }, { value: 'quick', label: 'Photos' }, { value: 'complete', label: 'Recettes' }]}
       />
       <div style={{ margin: '14px 16px 0' }}>
         {failed && <ErrorNote onRetry={() => fetchFrom(dishes?.length || 0)}>Tes plats n’ont pas pu se charger.</ErrorNote>}
