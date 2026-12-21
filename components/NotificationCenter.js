@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/router'
 import { notificationManager } from '../utils/notificationUtils'
+import { filterOf, notificationTarget } from '../lib/notificationMessages.mjs'
+import usePush from '../hooks/usePush'
 import { logUserInteraction } from '../utils/logger'
 import { useAuth } from './AuthContext'
 import { supabase } from '../lib/supabase'
@@ -15,8 +17,7 @@ const NotificationCenter = () => {
   const [unreadCount, setUnreadCount] = useState(0)
   const [filter, setFilter] = useState('all')
   const [loading, setLoading] = useState(true)
-  const [permissionStatus, setPermissionStatus] = useState(null)
-  const [isRequestingPermission, setIsRequestingPermission] = useState(false)
+  const push = usePush()
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -25,7 +26,6 @@ const NotificationCenter = () => {
 
     notificationManager.init()
     loadNotifications()
-    setPermissionStatus(notificationManager.getPermissionStatus())
 
     const unsubscribe = notificationManager.subscribe((event) => {
       if (!event) return
@@ -45,7 +45,6 @@ const NotificationCenter = () => {
     const handleVisibilityChange = () => {
       if (document.hidden) return
       loadNotifications(false)
-      setPermissionStatus(notificationManager.getPermissionStatus())
     }
 
     document.addEventListener('visibilitychange', handleVisibilityChange)
@@ -104,6 +103,21 @@ const NotificationCenter = () => {
     setLoading(false)
   }, [fetchSupabaseNotifications])
 
+  // Une nouvelle ligne en base fait apparaître la notification tout de suite ;
+  // le sondage toutes les 30 s reste en secours.
+  useEffect(() => {
+    if (!user?.id) return undefined
+    const channel = supabase
+      .channel(`notifications:${user.id}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `target_user_id=eq.${user.id}` },
+        () => loadNotifications(false)
+      )
+      .subscribe()
+    return () => { supabase.removeChannel(channel) }
+  }, [user?.id, loadNotifications])
+
   const updateUnreadCount = () => {
     setUnreadCount(notifications.filter(n => !n.read).length)
   }
@@ -113,8 +127,6 @@ const NotificationCenter = () => {
     logUserInteraction('TOGGLE_NOTIFICATION_CENTER', 'notification-bell', {
       unreadCount
     })
-
-    setPermissionStatus(notificationManager.getPermissionStatus())
 
     setTimeout(async () => {
       notificationManager.markAllAsRead()
@@ -150,59 +162,26 @@ const NotificationCenter = () => {
     loadNotifications(false)
   }
 
-  const handleRequestPermission = async () => {
-    if (permissionStatus && !permissionStatus.canRequest) {
-      return
-    }
-
-    try {
-      setIsRequestingPermission(true)
-      await notificationManager.requestPermission()
-    } finally {
-      setPermissionStatus(notificationManager.getPermissionStatus())
-      setIsRequestingPermission(false)
-      updateUnreadCount()
-    }
-  }
-
-  const getFilteredNotifications = () => {
-      switch (filter) {
-      case 'likes':
-        return notifications.filter(
-          n => n.type === 'recipe_liked' || n.type === 'recipe_liked_stats'
-        )
-      case 'comments':
-        return notifications.filter(n => n.data?.type === 'comment')
-      case 'system':
-        return notifications.filter(n => ['system', 'trophy', 'friend_request', 'friend_accepted'].includes(n.type))
-      default:
-        return notifications
-    }
-  }
-
-  const isLike = (n) => n.type === 'recipe_liked' || n.type === 'recipe_liked_stats'
-  const isComment = (n) => n.data?.type === 'comment'
+  const getFilteredNotifications = () => (
+    filter === 'all' ? notifications : notifications.filter(n => filterOf(n.type, n.data) === filter)
+  )
 
   const iconFor = (notification) => {
-    if (isLike(notification)) return 'heart'
-    if (isComment(notification)) return 'comment'
+    const group = filterOf(notification.type, notification.data)
+    if (group === 'likes') return 'heart'
+    if (group === 'comments') return 'comment'
     return {
       trophy: 'trophy',
       friend_request: 'users',
       friend_accepted: 'users',
+      friend_posted: 'pan',
       recipe_shared: 'pan',
       cooking_reminder: 'clock',
       error: 'alert'
     }[notification.type] || 'bell'
   }
 
-  const targetFor = ({ type, data }) => {
-    if (data?.recipeId) return `/recipe/${data.recipeId}${data.type === 'comment' ? '#comments' : ''}`
-    if (type === 'friend_request') return '/amis?tab=demandes'
-    if (type === 'friend_accepted') return '/amis'
-    if (type === 'trophy') return '/profil?tab=trophies'
-    return null
-  }
+  const targetFor = ({ type, data }) => notificationTarget(type, data)
 
   const follow = (target) => {
     setIsOpen(false)
@@ -210,7 +189,6 @@ const NotificationCenter = () => {
   }
 
   const visible = getFilteredNotifications()
-  const askPermission = permissionStatus?.supported && !permissionStatus.isGranted
   // Les anciennes notifications commencent par un emoji : on ne garde que le texte
   const clean = (text) => String(text || '').replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '')
 
@@ -227,16 +205,16 @@ const NotificationCenter = () => {
       </button>
 
       <Sheet open={isOpen} onClose={() => setIsOpen(false)} title="Notifications">
-        {askPermission && (
+        {(push.state === 'off' || push.state === 'needs-install') && (
           <div className="c-note" style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
             <span style={{ flex: 1 }}>
-              {permissionStatus.permission === 'denied'
-                ? 'Les notifications sont bloquées. Autorise COCO dans les réglages du navigateur.'
-                : 'Reçois les j’aime et les commentaires même quand COCO est fermé.'}
+              {push.state === 'needs-install'
+                ? 'Ajoute COCO à l’écran d’accueil pour recevoir les notifications sur iPhone.'
+                : 'Reçois les nouvelles même quand COCO est fermé.'}
             </span>
-            {permissionStatus.canRequest && (
-              <button type="button" className="c-btn c-btn--sm" onClick={handleRequestPermission} disabled={isRequestingPermission}>
-                {isRequestingPermission ? 'Un instant…' : 'Activer'}
+            {push.state === 'off' && (
+              <button type="button" className="c-btn c-btn--sm" onClick={push.enable} disabled={push.busy}>
+                {push.busy ? 'Un instant…' : 'Activer'}
               </button>
             )}
           </div>
@@ -249,14 +227,15 @@ const NotificationCenter = () => {
           options={[
             { value: 'all', label: 'Toutes' },
             { value: 'likes', label: 'J’aime' },
-            { value: 'comments', label: 'Commentaires' }
+            { value: 'comments', label: 'Commentaires' },
+            { value: 'friends', label: 'Amis' }
           ]}
         />
 
         {loading ? <Loading label="On relève le courrier" /> : visible.length === 0 ? (
           <Empty
             style={{ border: 0 }}
-            title={filter === 'likes' ? 'Pas encore de j’aime' : filter === 'comments' ? 'Pas encore de commentaire' : 'Rien de nouveau'}
+            title={{ likes: 'Pas encore de j’aime', comments: 'Pas encore de commentaire', friends: 'Rien du côté de tes amis' }[filter] || 'Rien de nouveau'}
           >
             Publie un plat : tes amis pourront l’aimer et le commenter.
           </Empty>
