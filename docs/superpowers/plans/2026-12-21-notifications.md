@@ -215,7 +215,7 @@ In `package.json`, in `"scripts"`, add after the `"lint"` line (add a comma to t
 ```
 
 Run: `npm test`
-Expected: `# pass 8`, `# fail 0`.
+Expected: `# pass 9`, `# fail 0`.
 
 ```bash
 git add lib/notificationMessages.mjs tests/notificationMessages.test.mjs package.json

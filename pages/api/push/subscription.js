@@ -3,7 +3,7 @@ import { logError } from '../../../utils/logger'
 
 async function userFrom(req, admin) {
   const header = req.headers.authorization || ''
-  const token = header.startsWith('Bearer ') ? header.slice(7) : null
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : null
   if (!token) return null
   const { data, error } = await admin.auth.getUser(token)
   return error ? null : data?.user || null
