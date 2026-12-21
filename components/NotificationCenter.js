@@ -107,15 +107,28 @@ const NotificationCenter = () => {
   // le sondage toutes les 30 s reste en secours.
   useEffect(() => {
     if (!user?.id) return undefined
-    const channel = supabase
-      .channel(`notifications:${user.id}`)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `target_user_id=eq.${user.id}` },
-        () => loadNotifications(false)
-      )
-      .subscribe()
-    return () => { supabase.removeChannel(channel) }
+    let channel = null
+    try {
+      // Sujet unique par exécution : channel() renvoie le canal existant pour un même sujet
+      // (un second subscribe() y lève une erreur, ce que le mode strict de React provoque).
+      // On se désabonne sans removeChannel, qui peut couper tous les canaux et la connexion.
+      channel = supabase
+        .channel(`notifications:${user.id}:${Math.random().toString(36).slice(2)}`)
+        .on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'notifications', filter: `target_user_id=eq.${user.id}` },
+          () => loadNotifications(false)
+        )
+        .subscribe((status) => {
+          // Ce qui est arrivé entre le premier chargement et l'abonnement
+          if (status === 'SUBSCRIBED') loadNotifications(false)
+        })
+    } catch {
+      // Le temps réel est un bonus : la cloche reste servie par le sondage toutes les 30 s
+    }
+    return () => {
+      try { channel?.unsubscribe() } catch {}
+    }
   }, [user?.id, loadNotifications])
 
   const handleOpen = () => {
@@ -207,6 +220,7 @@ const NotificationCenter = () => {
               {push.state === 'needs-install'
                 ? 'Ajoute COCO à l’écran d’accueil pour recevoir les notifications sur iPhone.'
                 : 'Reçois les nouvelles même quand COCO est fermé.'}
+              {push.error && <><br />{push.error}</>}
             </span>
             {push.state === 'off' && (
               <button type="button" className="c-btn c-btn--sm" onClick={push.enable} disabled={push.busy}>

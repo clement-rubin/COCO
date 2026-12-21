@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAuth } from './AuthContext'
 import usePush from '../hooks/usePush'
 import { supabase } from '../lib/supabase'
@@ -22,17 +22,26 @@ export default function NotificationSettings() {
   const { user } = useAuth()
   const push = usePush()
   const [prefs, setPrefs] = useState(DEFAULT_PREFS)
+  const prefsRef = useRef(DEFAULT_PREFS)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     if (!user?.id) return
     supabase.from('notification_prefs').select('*').eq('user_id', user.id).maybeSingle()
-      .then(({ data }) => { if (data) setPrefs({ ...DEFAULT_PREFS, ...data }) })
+      .then(({ data }) => {
+        if (!data) return
+        const loaded = { ...DEFAULT_PREFS, ...data }
+        prefsRef.current = loaded
+        setPrefs(loaded)
+      })
   }, [user?.id])
 
   const toggle = async (key) => {
     if (!user?.id) return
-    const next = { ...prefs, [key]: !prefs[key] }
+    // Valeur la plus récente (plusieurs bascules rapprochées), pas celle de la fermeture
+    const current = prefsRef.current
+    const next = { ...current, [key]: !current[key] }
+    prefsRef.current = next
     setPrefs(next)
     setFailed(false)
     const { error } = await supabase.from('notification_prefs').upsert({
@@ -45,7 +54,10 @@ export default function NotificationSettings() {
     }, { onConflict: 'user_id' })
     if (error) {
       logError('Notification prefs not saved', error)
-      setPrefs(prefs)
+      // On ne rétablit que ce réglage, pas les autres modifiés entre-temps
+      const reverted = { ...prefsRef.current, [key]: current[key] }
+      prefsRef.current = reverted
+      setPrefs(reverted)
       setFailed(true)
     }
   }
@@ -64,6 +76,7 @@ export default function NotificationSettings() {
         </div>
       )}
       {MESSAGES[push.state] && <p className="c-note">{MESSAGES[push.state]}</p>}
+      {push.error && <p className="c-field__error" role="alert">{push.error}</p>}
 
       <div role="group" aria-label="Ce que tu reçois" style={{ marginTop: push.state === 'loading' ? 0 : 14 }}>
         {OPTIONS.map(({ key, label }) => (

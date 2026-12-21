@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react'
 import { supabase, createOrUpdateProfile } from '../lib/supabase'
+import { forgetPush } from '../lib/push'
 import { logInfo, logError, logUserInteraction } from '../utils/logger'
 
 const AuthContext = createContext({})
@@ -87,7 +88,14 @@ export const AuthProvider = ({ children }) => {
       logUserInteraction('SIGN_OUT_ATTEMPT', 'auth-signout', { 
         userId: user?.id 
       })
-      
+
+      // Avant la déconnexion : l'appel serveur a besoin du jeton de session
+      try {
+        await forgetPush()
+      } catch (pushError) {
+        logError('Erreur lors du retrait de l\'appareil des notifications push', pushError)
+      }
+
       const { error } = await supabase.auth.signOut()
 
       if (error) {
