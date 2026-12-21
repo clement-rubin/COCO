@@ -18,16 +18,29 @@ export default async function handler(req, res) {
 
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
   const privateKey = process.env.VAPID_PRIVATE_KEY
-  if (!publicKey || !privateKey) return res.status(500).json({ error: 'VAPID keys are not configured' })
+  const subject = process.env.VAPID_SUBJECT
+  if (!publicKey || !privateKey || !subject) return res.status(500).json({ error: 'VAPID is not configured' })
 
-  const record = req.body?.record
-  if (!record?.target_user_id || !record?.type) return res.status(400).json({ error: 'Invalid payload' })
+  if (req.body?.type !== 'INSERT' || req.body?.table !== 'notifications') {
+    return res.status(400).json({ error: 'Invalid payload' })
+  }
+  const notificationId = req.body?.record?.id
+  if (!notificationId) return res.status(400).json({ error: 'Invalid payload' })
 
   try {
     const admin = getAdminClient()
 
-    const { data: prefs } = await admin
+    // On ne fait pas confiance au corps reçu : on relit la ligne en base
+    const { data: record, error: recordError } = await admin
+      .from('notifications').select('id, target_user_id, type, title, body, data')
+      .eq('id', notificationId).maybeSingle()
+    if (recordError) throw recordError
+    if (!record?.target_user_id || !record?.type) return res.status(200).json({ sent: 0, skipped: 'not-found' })
+
+    const { data: prefs, error: prefsError } = await admin
       .from('notification_prefs').select('*').eq('user_id', record.target_user_id).maybeSingle()
+    // Une lecture ratée ne doit pas retomber sur les valeurs par défaut
+    if (prefsError) throw prefsError
     if (!wantsPush(record.type, prefs)) return res.status(200).json({ sent: 0, skipped: 'preferences' })
 
     const { data: subscriptions, error } = await admin
@@ -35,8 +48,6 @@ export default async function handler(req, res) {
     if (error) throw error
     if (!subscriptions?.length) return res.status(200).json({ sent: 0, skipped: 'no-device' })
 
-    // web-push exige un contact : mailto: ou adresse du site
-    const subject = process.env.VAPID_SUBJECT || process.env.URL || 'https://localhost'
     webpush.setVapidDetails(subject, publicKey, privateKey)
 
     const payload = JSON.stringify(pushPayload(record))

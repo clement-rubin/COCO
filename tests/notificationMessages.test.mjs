@@ -69,3 +69,19 @@ test('pushPayload falls back to the home page and an empty body', () => {
   assert.equal(payload.body, '')
   assert.equal(pushPayload({ id: 'n3', type: 'system', title: 'x', data: {} }).url, '/')
 })
+
+test('pushPayload caps the title at 120 characters', () => {
+  const long = 'a'.repeat(300)
+  const payload = pushPayload({ id: 'n4', type: 'system', title: long, body: 'ok', data: {} })
+  assert.equal(payload.title.length, 120)
+  assert.equal(payload.title.endsWith('…'), true)
+  assert.equal(pushPayload({ id: 'n5', type: 'system', title: 'a'.repeat(120), data: {} }).title, 'a'.repeat(120))
+})
+
+test('pushPayload caps the body at 200 characters', () => {
+  const long = 'b'.repeat(500)
+  const payload = pushPayload({ id: 'n6', type: 'system', title: 'x', body: long, data: {} })
+  assert.equal(payload.body.length, 200)
+  assert.equal(payload.body.endsWith('…'), true)
+  assert.equal(pushPayload({ id: 'n7', type: 'system', title: 'x', body: 'b'.repeat(200), data: {} }).body, 'b'.repeat(200))
+})

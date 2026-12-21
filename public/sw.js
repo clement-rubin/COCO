@@ -24,14 +24,22 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const target = new URL(event.notification.data?.url || '/', self.location.origin).href
+  let target = new URL(event.notification.data?.url || '/', self.location.origin).href
+  // Jamais de redirection hors de COCO
+  if (new URL(target).origin !== self.location.origin) target = self.location.origin + '/'
 
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     for (const client of windows) {
       if (new URL(client.url).origin === self.location.origin) {
         await client.focus()
-        if ('navigate' in client) await client.navigate(target)
+        if ('navigate' in client) {
+          try {
+            await client.navigate(target)
+          } catch {
+            await self.clients.openWindow(target)
+          }
+        }
         return
       }
     }
