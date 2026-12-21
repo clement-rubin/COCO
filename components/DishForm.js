@@ -40,9 +40,13 @@ export default function DishForm({ recipe, initialProduce = [], onSubmit, childr
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState('')
   const fileRef = useRef(null)
+  const cameraRef = useRef(null)
   const titleRef = useRef(null)
   const photoRef = useRef(null)
   const complete = mode === 'complete'
+  // « Prendre en photo » n'a de sens que sur un appareil tactile ; sur ordinateur le navigateur ouvrirait juste les fichiers
+  const [canShoot, setCanShoot] = useState(false)
+  useEffect(() => { setCanShoot(window.matchMedia('(pointer: coarse)').matches) }, [])
 
   useEffect(() => () => { if (photo.url?.startsWith('blob:')) URL.revokeObjectURL(photo.url) }, [photo.url])
 
@@ -118,20 +122,35 @@ export default function DishForm({ recipe, initialProduce = [], onSubmit, childr
       )}
 
       <div style={{ margin: '14px 16px 0' }}>
+        {/* Deux entrées : « capture » ouvre directement l'appareil photo (téléphone), l'autre la galerie ou les fichiers */}
         <input ref={fileRef} type="file" accept="image/*,.heic,.heif" onChange={onFile} hidden />
+        <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={onFile} hidden />
         {photo.url ? (
           <div className="c-dish__photo">
             {/* Aperçu local (blob) : next/image n'apporterait rien ici */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={photo.url} alt="Aperçu de ton plat" />
-            <button type="button" ref={photoRef} onClick={() => fileRef.current.click()}><Icon name="camera" size={16} />Changer la photo</button>
+            <div className="c-dish__acts">
+              {canShoot && <button type="button" onClick={() => cameraRef.current.click()}><Icon name="camera" size={16} />Reprendre</button>}
+              <button type="button" ref={photoRef} onClick={() => fileRef.current.click()}><Icon name="image" size={16} />{canShoot ? 'Changer' : 'Changer la photo'}</button>
+            </div>
           </div>
         ) : (
-          <button type="button" ref={photoRef} className="c-dish__drop" aria-invalid={!!errors.photo || undefined} aria-describedby={errors.photo ? 'photo-err' : undefined} onClick={() => fileRef.current.click()}>
+          <div className="c-dish__drop" aria-describedby={errors.photo ? 'photo-err' : undefined}>
             <span className="c-dish__art">{week.produce.slice(0, 3).map((id, i) => <Produce key={id} id={id} size={i === 1 ? 66 : 50} />)}</span>
-            <b><Icon name="camera" size={18} />Ajouter la photo</b>
-            <span>{complete ? 'Facultative, mais elle donne faim' : 'Prends-la maintenant ou choisis-la'}</span>
-          </button>
+            <b>Ajoute la photo de ton plat</b>
+            <span>{complete ? 'Facultative, mais elle donne faim' : 'Prends-la maintenant ou importe-la'}</span>
+            <div className="c-dish__choices">
+              {canShoot && (
+                <button type="button" className="c-btn" ref={photoRef} aria-invalid={!!errors.photo || undefined} onClick={() => cameraRef.current.click()}>
+                  <Icon name="camera" size={18} />Prendre en photo
+                </button>
+              )}
+              <button type="button" className={canShoot ? 'c-btn c-btn--tint' : 'c-btn'} ref={canShoot ? undefined : photoRef} aria-invalid={!!errors.photo || undefined} onClick={() => fileRef.current.click()}>
+                <Icon name="image" size={18} />Importer
+              </button>
+            </div>
+          </div>
         )}
         {errors.photo && <p className="c-field__error" id="photo-err" role="alert">{errors.photo}</p>}
       </div>
