@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import webpush from 'web-push'
+import * as webpush from 'web-push'
 import { getAdminClient } from '../../../lib/supabaseAdmin'
 import { pushPayload, wantsPush } from '../../../lib/notificationMessages.mjs'
 import { logError } from '../../../utils/logger'
