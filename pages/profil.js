@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useAuth } from '../components/AuthContext'
 import Trophies from '../components/Trophies'
+import NotificationSettings from '../components/NotificationSettings'
 import {
   Avatar, Band, Empty, ErrorNote, GridPhoto, Icon, LevelCard, Loading, SectionTitle, Segmented, Sheet,
   openAssistant, toast, useLevel, useSeason, useSeasonData
@@ -220,6 +221,10 @@ export default function Profil() {
               ))}
             </dl>
             {missing.length > 0 && <p className="c-note" style={{ marginTop: 12 }}>À compléter : {missing.join(', ')}. Un profil complet rapporte de l’XP.</p>}
+          </section>
+          <section className="c-section">
+            <h2 className="c-h2">Notifications</h2>
+            <NotificationSettings />
           </section>
         </>
       )}

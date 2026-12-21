@@ -507,3 +507,13 @@ select.c-input { appearance: none; padding-right: 40px; background-image: url("d
 .c-popup__main span { display: block; margin-top: 2px; font-size: 14px; color: var(--s-on-band); overflow-wrap: anywhere; }
 .c-popup__close { width: 44px; height: 44px; font-size: 22px !important; }
 .c-popup button:focus-visible { outline: 2px solid #FFFFFF; outline-offset: -4px; }
+
+/* ---------- Réglages de notifications ---------- */
+.c-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; font-size: 15px; }
+.c-switch + .c-switch { border-top: 1px solid var(--s-border); }
+.c-switch input { appearance: none; position: relative; flex-shrink: 0; width: 48px; height: 28px; margin: 0; border-radius: 999px; background: var(--s-border-control); cursor: pointer; transition: background .2s var(--ease); }
+.c-switch input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; transition: transform .2s var(--ease); }
+.c-switch input:checked { background: var(--season); }
+.c-switch input:checked::after { transform: translateX(20px); }
+.c-switch input:focus-visible { outline: 3px solid var(--season); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .c-switch input, .c-switch input::after { transition: none; } }
