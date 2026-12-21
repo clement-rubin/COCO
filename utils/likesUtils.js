@@ -1,5 +1,4 @@
 import { logInfo, logError, logDebug, logHttpError, logSocialInteraction, logSocialError, logSocialPerformance } from './logger'
-import { showRecipeLikeInteractionNotification, showRecipeLikeWithStatsNotification } from './notificationUtils'
 import { useState, useEffect, useCallback } from 'react'
 import { safeGetRecipeLikesWithDetails } from './safeLikesUtils'
 

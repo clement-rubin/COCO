@@ -3,10 +3,6 @@ import {
   notificationManager, 
   NOTIFICATION_TYPES,
   showTrophyNotification,
-  showFriendRequestNotification,
-  showFriendAcceptedNotification,
-  showRecipeSharedNotification,
-  showRecipeLikedNotification,
   showCookingReminderNotification
 } from '../utils/notificationUtils'
 import { TROPHY_DEFINITIONS } from '../utils/trophyUtils'
@@ -84,43 +80,6 @@ export default function TestNotifications() {
       addToLog('trophy', 'Test trophée', result)
     } catch (error) {
       addToLog('trophy', 'Erreur test trophée', { success: false, error: error.message })
-    }
-    setIsLoading(false)
-  }
-
-  const testFriendNotification = async () => {
-    setIsLoading(true)
-    try {
-      const mockUser = {
-        user_id: 'test-user',
-        display_name: 'Jean Test'
-      }
-      const result = await showFriendRequestNotification(mockUser)
-      addToLog('friend', 'Test demande ami', result)
-    } catch (error) {
-      addToLog('friend', 'Erreur test ami', { success: false, error: error.message })
-    }
-    setIsLoading(false)
-  }
-
-  const testRecipeNotification = async () => {
-    setIsLoading(true)
-    try {
-      const mockRecipe = {
-        id: 'test-recipe',
-        title: 'Tarte aux pommes test',
-        image: '/images/placeholder-recipe.jpg',
-        // Ajout du likes_count réel
-        likes_count: 0
-      }
-      const mockUser = {
-        user_id: 'test-user',
-        display_name: 'Marie Test'
-      }
-      const result = await showRecipeSharedNotification(mockRecipe, mockUser)
-      addToLog('recipe', 'Test recette partagée', result)
-    } catch (error) {
-      addToLog('recipe', 'Erreur test recette', { success: false, error: error.message })
     }
     setIsLoading(false)
   }
@@ -325,20 +284,6 @@ export default function TestNotifications() {
                       className="w-full bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-2 rounded text-sm transition-colors disabled:opacity-50"
                     >
                       🏆 Trophée Débloqué
-                    </button>
-                    <button
-                      onClick={testFriendNotification}
-                      disabled={isLoading}
-                      className="w-full bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded text-sm transition-colors disabled:opacity-50"
-                    >
-                      👥 Demande d'Ami
-                    </button>
-                    <button
-                      onClick={testRecipeNotification}
-                      disabled={isLoading}
-                      className="w-full bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded text-sm transition-colors disabled:opacity-50"
-                    >
-                      🍽️ Recette Partagée
                     </button>
                     <button
                       onClick={testCookingReminder}

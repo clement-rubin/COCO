@@ -118,10 +118,6 @@ const NotificationCenter = () => {
     return () => { supabase.removeChannel(channel) }
   }, [user?.id, loadNotifications])
 
-  const updateUnreadCount = () => {
-    setUnreadCount(notifications.filter(n => !n.read).length)
-  }
-
   const handleOpen = () => {
     setIsOpen(true)
     logUserInteraction('TOGGLE_NOTIFICATION_CENTER', 'notification-bell', {

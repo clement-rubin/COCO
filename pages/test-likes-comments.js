@@ -10,10 +10,6 @@ import {
   getMultipleRecipesLikesStats, 
   useRecipeLikes 
 } from '../utils/likesUtils'
-import { 
-  showRecipeLikedNotification, 
-  showRecipeCommentNotification 
-} from '../utils/notificationUtils'
 
 export default function TestLikesComments() {
   const router = useRouter()
@@ -179,13 +175,6 @@ export default function TestLikesComments() {
         })
         setTestResults(prev => ({ ...prev, [`like_${recipeId}`]: 'success' }))
 
-        // Test de notification uniquement si c'est un nouveau like
-        if (result.stats?.user_has_liked) {
-          showRecipeLikedNotification(recipe, {
-            display_name: user.user_metadata?.display_name || 'Testeur'
-          })
-        }
-
       } else {
         throw new Error(result.error || 'Erreur inconnue')
       }
@@ -282,36 +271,6 @@ export default function TestLikesComments() {
     }
   }
 
-  const testCommentNotification = () => {
-    if (!selectedRecipe) {
-      addLog('warning', '⚠️ Aucune recette sélectionnée pour le test de notification')
-      return
-    }
-
-    addLog('info', '💬 Test de notification de commentaire...')
-
-    try {
-      showRecipeCommentNotification(
-        selectedRecipe,
-        {
-          user_id: user?.id || 'test-user',
-          display_name: user?.user_metadata?.display_name || 'Testeur de commentaire'
-        },
-        {
-          id: Date.now(),
-          text: 'Ceci est un commentaire de test pour vérifier les notifications!'
-        }
-      )
-
-      addLog('info', '✅ Notification de commentaire envoyée')
-      setTestResults(prev => ({ ...prev, commentNotification: 'success' }))
-
-    } catch (error) {
-      addLog('error', '❌ Erreur lors du test de notification', error)
-      setTestResults(prev => ({ ...prev, commentNotification: 'error' }))
-    }
-  }
-
   const runAllTests = async () => {
     addLog('info', '🚀 === DÉBUT DES TESTS AUTOMATIQUES ===')
     setTestResults({})
@@ -330,14 +289,6 @@ export default function TestLikesComments() {
       await testLikeRecipe(firstRecipe.id)
       await new Promise(resolve => setTimeout(resolve, 2000))
       await testUnlikeRecipe(firstRecipe.id)
-    }
-    
-    // Test 4: Notification de commentaire
-    if (recipes.length > 0) {
-      setSelectedRecipe(recipes[0])
-      setTimeout(() => {
-        testCommentNotification()
-      }, 1000)
     }
     
     addLog('info', '✅ === FIN DES TESTS AUTOMATIQUES ===')
@@ -448,14 +399,6 @@ export default function TestLikesComments() {
                   className="w-full px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600 disabled:opacity-50"
                 >
                   📊 Test Chargement Masse
-                </button>
-                
-                <button
-                  onClick={testCommentNotification}
-                  disabled={!selectedRecipe}
-                  className="w-full px-4 py-2 bg-purple-500 text-white rounded hover:bg-purple-600 disabled:opacity-50"
-                >
-                  💬 Test Notification Comment
                 </button>
                 
                 <button

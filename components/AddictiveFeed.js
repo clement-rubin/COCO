@@ -3,7 +3,6 @@ import { useRouter } from 'next/router'
 import Image from 'next/image'
 import { useAuth } from './AuthContext'
 import { logUserInteraction, logError, logInfo, logDebug } from '../utils/logger'
-import { showRecipeLikedNotification } from '../utils/notificationUtils'
 import { getMultipleRecipesEngagementStats } from '../utils/likesUtils'
 import styles from '../styles/AddictiveFeed.module.css'
 import FeedCard from './FeedCard'
@@ -428,27 +427,6 @@ export default function AddictiveFeed({ initialRecipes = [], initialEngagement =
 
     // Animation uniquement si c'est un like (pas un unlike)
     if (!isCurrentlyLiked) {
-      // Déclencher une notification pour le propriétaire de la recette
-      if (
-        recipe &&
-        recipe.user &&
-        recipe.user.id !== user.id && // Ne pas notifier si l'utilisateur like sa propre recette
-        recipe.user.id // S'assurer que la recette a bien un propriétaire
-      ) {
-        showRecipeLikedNotification(
-          {
-            id: recipe.recipe.id,
-            title: recipe.recipe.title,
-            image: recipe.recipe.image,
-            user_id: recipe.user.id
-          },
-          {
-            user_id: user.id,
-            display_name: user.user_metadata?.display_name || user.email?.split('@')[0] || 'Utilisateur'
-          }
-        )
-      }
-      
       // Animation de like
       const heart = document.createElement('div')
       heart.innerHTML = '❤️'
