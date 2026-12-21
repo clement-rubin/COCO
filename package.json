@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "node --test tests/notificationMessages.test.mjs"
   },
   "dependencies": {
     "@netlify/functions": "^2.0.0",
@@ -16,7 +17,8 @@
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "sass": "^1.89.2",
-    "uuid": "^9.0.1"
+    "uuid": "^9.0.1",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

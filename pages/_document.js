@@ -12,6 +12,10 @@ export default function Document() {
     <Html lang="fr" data-season={getSeason(now).key} data-rendered-at={now.toISOString()}>
       <Head>
         <link rel="icon" href="/favicon.ico" />
+        <link rel="manifest" href="/manifest.webmanifest" />
+        <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+        <meta name="theme-color" content="#6A3FA0" />
+        <meta name="apple-mobile-web-app-title" content="COCO" />
         <link rel="preload" href="/produce.svg" as="image" type="image/svg+xml" />
       </Head>
       <body>

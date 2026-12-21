@@ -50,7 +50,7 @@ export default function Publier() {
       logUserInteraction('RECIPE_CREATED', 'publier', { recipeId: created.id, mode })
       refreshSeason()
       toast(`C’est publié : +${previewXp(produce).xp} XP`)
-      router.replace(`/recipe/${created.id}`)
+      router.replace('/')
     } catch (error) {
       logError('Publication échouée', error)
       throw error

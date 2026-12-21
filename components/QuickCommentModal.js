@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useAuth } from './AuthContext'
 import { logUserInteraction, logError } from '../utils/logger'
-import { showRecipeCommentNotification } from '../utils/notificationUtils'
 import styles from '../styles/QuickCommentModal.module.css'
 import { authFetch } from '../utils/authFetch'
 
@@ -94,14 +93,6 @@ export default function QuickCommentModal({
         // Call parent callback with the real comment data
         if (onCommentAdded) {
           onCommentAdded(result.comment)
-        }
-        
-        // Send notification if not own recipe
-        if (recipe && recipe.user_id !== user.id) {
-          showRecipeCommentNotification(recipe, {
-            user_id: user.id,
-            display_name: user.user_metadata?.display_name || 'Utilisateur'
-          }, result.comment)
         }
         
         logUserInteraction('QUICK_COMMENT_SUBMIT', 'quick-comment-modal', {

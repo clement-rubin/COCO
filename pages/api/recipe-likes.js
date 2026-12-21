@@ -5,7 +5,27 @@ const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
 // Clé secret (nouveau format) ; repli sur l'ancienne service_role
 const SERVICE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const SUPABASE_PUBLIC_KEY =
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+/**
+ * Identifie l'appelant à partir de son jeton de session (Authorization: Bearer …),
+ * vérifié par Supabase Auth. Les écritures utilisent ensuite la clé admin, donc
+ * l'identité DOIT venir d'ici et jamais du corps ou de l'URL de la requête.
+ */
+async function authenticateRequest(req) {
+  const header = req.headers.authorization || ''
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : null
+  if (!token || !SUPABASE_URL || !SUPABASE_PUBLIC_KEY) return null
+  const client = createClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  })
+  const { data, error } = await client.auth.getUser(token)
+  if (error || !data?.user?.id) return null
+  return data.user
+}
+
+const UUID_REGEX =/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function isUuid(value) {
   return typeof value === 'string' && UUID_REGEX.test(value)
@@ -220,49 +240,15 @@ async function handleGet(req, res, admin, requestId) {
   })
 }
 
-async function notifyRecipeAuthor(admin, recipeId, likerId) {
-  try {
-    const { data: recipe, error: recipeError } = await admin
-      .from('recipes')
-      .select('user_id, title')
-      .eq('id', recipeId)
-      .maybeSingle()
-
-    if (recipeError || !recipe) return
-
-    if (recipe.user_id === likerId) return
-
-    const { data: likerProfile } = await admin
-      .from('profiles')
-      .select('display_name')
-      .eq('user_id', likerId)
-      .maybeSingle()
-
-    const likerName = likerProfile?.display_name || 'Quelqu\'un'
-
-    await admin
-      .from('notifications')
-      .insert([{
-        target_user_id: recipe.user_id,
-        type: 'recipe_liked',
-        title: `${likerName} aime votre recette`,
-        body: recipe.title || 'Votre recette',
-        data: { recipeId, likerId, likerName },
-        read: false,
-        created_at: new Date().toISOString()
-      }])
-  } catch (err) {
-    logDebug('Notification insert skipped (table may not exist)', { error: err?.message })
-  }
-}
-
-async function handlePost(req, res, admin, requestId) {
-  const { recipe_id, user_id } = req.body || {}
+async function handlePost(req, res, admin, requestId, authUser) {
+  const { recipe_id } = req.body || {}
+  // L'identité vient du jeton vérifié, jamais du corps de la requête
+  const user_id = authUser.id
 
   if (!isUuid(recipe_id) || !isUuid(user_id)) {
     return res.status(400).json({
       error: 'Paramètres invalides',
-      message: 'recipe_id et user_id doivent être des UUID valides',
+      message: 'recipe_id doit être un UUID valide',
       requestId
     })
   }
@@ -292,8 +278,6 @@ async function handlePost(req, res, admin, requestId) {
     if (insertError && insertError.code !== '23505') {
       throw insertError
     }
-
-    notifyRecipeAuthor(admin, recipe_id, user_id)
   }
 
   const stats = await getRecipeLikeStats(admin, recipe_id, user_id)
@@ -305,13 +289,15 @@ async function handlePost(req, res, admin, requestId) {
   })
 }
 
-async function handleDelete(req, res, admin, requestId) {
-  const { recipe_id, user_id } = req.query
+async function handleDelete(req, res, admin, requestId, authUser) {
+  const { recipe_id } = req.query
+  // L'identité vient du jeton vérifié ; user_id dans l'URL est facultatif
+  const user_id = authUser.id
 
   if (!isUuid(recipe_id) || !isUuid(user_id)) {
     return res.status(400).json({
       error: 'Paramètres invalides',
-      message: 'recipe_id et user_id doivent être des UUID valides',
+      message: 'recipe_id doit être un UUID valide',
       requestId
     })
   }
@@ -351,8 +337,6 @@ export default async function handler(req, res) {
   const startTime = Date.now()
 
   try {
-    const admin = getAdminClient()
-
     logDebug('Recipe likes API request', {
       requestId,
       method: req.method,
@@ -360,16 +344,40 @@ export default async function handler(req, res) {
       hasBody: !!req.body
     })
 
+    // Écritures : connexion obligatoire, identité issue du jeton uniquement.
+    // Avant, user_id venait de la requête alors que l'API écrit avec la clé
+    // admin : n'importe qui pouvait liker ou unliker au nom d'un autre.
+    // Vérifié avant de créer le client admin : un refus ne dépend pas de la config serveur.
+    let authUser = null
+    if (req.method === 'POST' || req.method === 'DELETE') {
+      authUser = await authenticateRequest(req)
+      if (!authUser) {
+        return res.status(401).json({
+          error: 'Connexion requise',
+          message: 'Connectez-vous pour aimer une recette.',
+          requestId
+        })
+      }
+      const claimed = req.method === 'DELETE' ? req.query?.user_id : req.body?.user_id
+      if (claimed && claimed !== authUser.id) {
+        return res.status(403).json({
+          error: 'Action non autorisée',
+          message: 'Vous ne pouvez aimer ou retirer un like qu’en votre propre nom.',
+          requestId
+        })
+      }
+    }
+
+    const admin = getAdminClient()
+
     if (req.method === 'GET') {
       return await handleGet(req, res, admin, requestId)
     }
 
-    if (req.method === 'POST') {
-      return await handlePost(req, res, admin, requestId)
-    }
-
-    if (req.method === 'DELETE') {
-      return await handleDelete(req, res, admin, requestId)
+    if (req.method === 'POST' || req.method === 'DELETE') {
+      return req.method === 'POST'
+        ? await handlePost(req, res, admin, requestId, authUser)
+        : await handleDelete(req, res, admin, requestId, authUser)
     }
 
     return res.status(405).json({

@@ -22,6 +22,13 @@ function AppContent({ Component, pageProps }) {
   const router = useRouter();
 
   useEffect(() => { markHydrated() }, [])
+
+  // Service worker du push : seulement en production, pour ne pas gêner le développement
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {})
+    }
+  }, [])
   
   // Log le montage de l'application
   useEffect(() => {

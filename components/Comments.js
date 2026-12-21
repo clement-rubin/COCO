@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import { useAuth } from './AuthContext'
 import { supabase } from '../lib/supabase'
 import { logUserInteraction, logError } from '../utils/logger'
-import { showRecipeCommentNotification } from '../utils/notificationUtils'
 import styles from '../styles/Comments.module.css'
 import { authFetch } from '../utils/authFetch'
 
@@ -135,25 +134,6 @@ export default function Comments({
         setComments(prev => [formattedComment, ...prev])
         setNewComment('')
         setAriaLiveMsg('Commentaire publié avec succès !')
-        
-        // Send notification if not own recipe
-        if (result.recipe && result.recipe.user_id !== user.id) {
-          showRecipeCommentNotification(
-            {
-              id: result.recipe.id,
-              title: result.recipe.title,
-              image: '/placeholder-recipe.jpg' // Fallback image
-            }, 
-            {
-              user_id: user.id,
-              display_name: user.user_metadata?.display_name || 'Utilisateur'
-            }, 
-            {
-              id: result.comment.id,
-              text: result.comment.text
-            }
-          )
-        }
         
         // Success animation
         const successMessage = document.createElement('div')

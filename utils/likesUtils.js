@@ -1,7 +1,7 @@
 import { logInfo, logError, logDebug, logHttpError, logSocialInteraction, logSocialError, logSocialPerformance } from './logger'
-import { showRecipeLikeInteractionNotification, showRecipeLikeWithStatsNotification } from './notificationUtils'
 import { useState, useEffect, useCallback } from 'react'
 import { safeGetRecipeLikesWithDetails } from './safeLikesUtils'
+import { authFetch } from './authFetch'
 
 /**
  * Utility functions pour gérer les likes des recettes
@@ -114,7 +114,7 @@ export async function addRecipeLike(recipeId, userId, recipe = null, user = null
       currentLikesCount: recipe?.likes_count || 0
     })
 
-    const response = await fetch('/api/recipe-likes', {
+    const response = await authFetch('/api/recipe-likes', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -263,7 +263,7 @@ export async function removeRecipeLike(recipeId, userId) {
       userId: userId?.substring(0, 8) + '...'
     })
 
-    const response = await fetch(`/api/recipe-likes?recipe_id=${recipeId}&user_id=${userId}`, {
+    const response = await authFetch(`/api/recipe-likes?recipe_id=${recipeId}&user_id=${userId}`, {
       method: 'DELETE'
     })
 
@@ -366,7 +366,7 @@ export async function toggleRecipeLike(recipeId, userId, currentlyLiked, recipeD
       user_id: userId
     }
 
-    const response = await fetch(apiUrl, {
+    const response = await authFetch(apiUrl, {
       method,
       headers: {
         'Content-Type': 'application/json',

@@ -12,10 +12,6 @@ import {
   removeRecipeLike,
   useRecipeLikes 
 } from '../utils/likesUtils'
-import { 
-  showRecipeLikedNotification, 
-  showRecipeCommentNotification 
-} from '../utils/notificationUtils'
 
 export default function TestCommunityLikes() {
   const router = useRouter()
@@ -198,11 +194,8 @@ export default function TestCommunityLikes() {
         })
         setTestResults(prev => ({ ...prev, [`like_${postId}`]: 'success' }))
 
-        // Notification et animation si c'est un nouveau like
+        // Animation si c'est un nouveau like
         if (result.stats?.user_has_liked && !isCurrentlyLiked) {
-          showRecipeLikedNotification(post, {
-            display_name: user.user_metadata?.display_name || 'Testeur'
-          })
           createLikeAnimation(postId)
         }
 
@@ -298,37 +291,6 @@ export default function TestCommunityLikes() {
     }
   }
 
-  const testCommentsIntegration = () => {
-    if (!selectedPost) {
-      addLog('warning', '⚠️ Aucun post sélectionné pour tester les commentaires')
-      return
-    }
-
-    addLog('info', '💬 Test d\'intégration avec les commentaires...')
-
-    try {
-      // Déclencher une notification de commentaire test
-      showRecipeCommentNotification(
-        selectedPost,
-        {
-          user_id: user?.id || 'test-user',
-          display_name: user?.user_metadata?.display_name || 'Testeur de commentaires'
-        },
-        {
-          id: Date.now(),
-          text: 'Ceci est un commentaire de test pour vérifier l\'intégration likes/commentaires!'
-        }
-      )
-
-      addLog('info', '✅ Test d\'intégration commentaires réussi')
-      setTestResults(prev => ({ ...prev, commentsIntegration: 'success' }))
-
-    } catch (error) {
-      addLog('error', '❌ Erreur lors du test d\'intégration', error)
-      setTestResults(prev => ({ ...prev, commentsIntegration: 'error' }))
-    }
-  }
-
   const startAutoLikeSimulation = () => {
     if (autoLikeInterval) {
       clearInterval(autoLikeInterval)
@@ -372,14 +334,6 @@ export default function TestCommunityLikes() {
     if (posts.length > 0 && user) {
       await testLikePost(posts[0].id)
       await new Promise(resolve => setTimeout(resolve, 2000))
-    }
-    
-    // Test 3: Test d'intégration commentaires
-    if (posts.length > 0) {
-      setSelectedPost(posts[0])
-      setTimeout(() => {
-        testCommentsIntegration()
-      }, 1000)
     }
     
     addLog('info', '✅ === FIN DES TESTS AUTOMATIQUES ===')
@@ -501,14 +455,6 @@ export default function TestCommunityLikes() {
                   }`}
                 >
                   {autoLikeInterval ? '⏹️ Arrêter Simulation' : '🤖 Simulation Auto'}
-                </button>
-                
-                <button
-                  onClick={testCommentsIntegration}
-                  disabled={!selectedPost}
-                  className="w-full px-4 py-2 bg-orange-500 text-white rounded hover:bg-orange-600 disabled:opacity-50"
-                >
-                  💬 Test Intégration Commentaires
                 </button>
                 
                 <button
