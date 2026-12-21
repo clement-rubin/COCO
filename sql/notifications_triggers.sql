@@ -114,6 +114,7 @@ create trigger trg_notify_recipe_comment
 
 -- 6. Amitiés : demande reçue, demande acceptée
 --    Une demande renvoyée est un UPDATE rejected -> pending (voir pages/amis.js).
+--    Tant qu'une demande de la même personne n'est pas lue, on n'en ajoute pas une autre.
 create or replace function public.notify_friendship()
 returns trigger
 language plpgsql security definer set search_path = public
@@ -122,23 +123,35 @@ begin
   if tg_op = 'INSERT' then
     if new.status = 'pending' then
       insert into public.notifications (target_user_id, type, title, body, data)
-      values (
+      select
         new.friend_id,
         'friend_request',
         public.notif_actor_name(new.user_id) || ' veut devenir ton ami',
         null,
         jsonb_build_object('actorId', new.user_id, 'friendshipId', new.id)
+      where not exists (
+        select 1 from public.notifications n
+        where n.target_user_id = new.friend_id
+          and n.type = 'friend_request'
+          and n.read = false
+          and n.data->>'actorId' = new.user_id::text
       );
     end if;
   elsif new.status is distinct from old.status then
     if new.status = 'pending' then
       insert into public.notifications (target_user_id, type, title, body, data)
-      values (
+      select
         new.friend_id,
         'friend_request',
         public.notif_actor_name(new.user_id) || ' veut devenir ton ami',
         null,
         jsonb_build_object('actorId', new.user_id, 'friendshipId', new.id)
+      where not exists (
+        select 1 from public.notifications n
+        where n.target_user_id = new.friend_id
+          and n.type = 'friend_request'
+          and n.read = false
+          and n.data->>'actorId' = new.user_id::text
       );
     elsif new.status = 'accepted' and old.status = 'pending' then
       insert into public.notifications (target_user_id, type, title, body, data)
@@ -208,7 +221,16 @@ create trigger trg_notify_friend_post
   after insert on public.recipes
   for each row execute function public.notify_friend_post();
 
--- 8. Temps réel : la cloche reçoit les nouvelles lignes sans attendre
+-- 8. Verrouillage : ces fonctions ne se déclenchent que par les triggers.
+--    Sans cela, tout utilisateur connecté pourrait les appeler via /rest/v1/rpc.
+--    Les triggers continuent de tourner : ils s'exécutent avec les droits du propriétaire.
+revoke execute on function public.notif_actor_name(uuid) from public, anon, authenticated;
+revoke execute on function public.notify_recipe_like() from public, anon, authenticated;
+revoke execute on function public.notify_recipe_comment() from public, anon, authenticated;
+revoke execute on function public.notify_friendship() from public, anon, authenticated;
+revoke execute on function public.notify_friend_post() from public, anon, authenticated;
+
+-- 9. Temps réel : la cloche reçoit les nouvelles lignes sans attendre
 do $$
 begin
   alter publication supabase_realtime add table public.notifications;

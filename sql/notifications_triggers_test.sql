@@ -1,7 +1,7 @@
 -- Scénarios des triggers de notifications.
 -- À lancer dans Supabase > SQL Editor APRÈS sql/notifications_triggers.sql.
 -- Tout est annulé à la fin (ROLLBACK) : aucune donnée réelle n'est touchée.
--- Résultat attendu : "NOTICE: OK : 8 scénarios passent". Toute erreur commence par "FAIL".
+-- Résultat attendu : "NOTICE: OK : 9 scénarios passent". Toute erreur commence par "FAIL".
 
 begin;
 
@@ -14,6 +14,15 @@ insert into public.profiles (user_id, display_name) values
   ('00000000-0000-0000-0000-0000000000b2', 'Bob Test')
 on conflict (user_id) do update set display_name = excluded.display_name;
 
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-0000000000c3', 'carol@notif-test.local'),
+  ('00000000-0000-0000-0000-0000000000d4', 'dave@notif-test.local');
+
+insert into public.profiles (user_id, display_name) values
+  ('00000000-0000-0000-0000-0000000000c3', 'Carol Test'),
+  ('00000000-0000-0000-0000-0000000000d4', 'Dave Test')
+on conflict (user_id) do update set display_name = excluded.display_name;
+
 insert into public.recipes (id, title, author, user_id) values
   ('00000000-0000-0000-0000-00000000aa01', 'Gratin de test', 'Alice Test', '00000000-0000-0000-0000-0000000000a1');
 
@@ -22,6 +31,8 @@ declare
   alice constant uuid := '00000000-0000-0000-0000-0000000000a1';
   bob   constant uuid := '00000000-0000-0000-0000-0000000000b2';
   plat  constant uuid := '00000000-0000-0000-0000-00000000aa01';
+  carol constant uuid := '00000000-0000-0000-0000-0000000000c3';
+  dave  constant uuid := '00000000-0000-0000-0000-0000000000d4';
   n int;
 begin
   -- 0. Publier sans ami ne notifie personne
@@ -72,7 +83,18 @@ begin
   select count(*) into n from public.notifications where target_user_id = alice and type = 'friend_posted';
   if n <> 0 then raise exception 'FAIL 8b: Alice a été notifiée de son propre plat'; end if;
 
-  raise notice 'OK : 8 scénarios passent';
+  -- 9. Demande renvoyée (rejected -> pending) : une seule notification tant qu'elle n'est pas lue
+  insert into public.friendships (user_id, friend_id, status) values (carol, dave, 'rejected');
+  update public.friendships set status = 'pending' where user_id = carol and friend_id = dave;
+  select count(*) into n from public.notifications where target_user_id = dave and type = 'friend_request';
+  if n <> 1 then raise exception 'FAIL 9: attendu 1 demande d''ami après renvoi, obtenu %', n; end if;
+
+  update public.friendships set status = 'rejected' where user_id = carol and friend_id = dave;
+  update public.friendships set status = 'pending' where user_id = carol and friend_id = dave;
+  select count(*) into n from public.notifications where target_user_id = dave and type = 'friend_request';
+  if n <> 1 then raise exception 'FAIL 9b: demande renvoyée = doublon (total %)', n; end if;
+
+  raise notice 'OK : 9 scénarios passent';
 end;
 $$;
 
